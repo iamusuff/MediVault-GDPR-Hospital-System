@@ -1,6 +1,6 @@
 # Implementation Plan: GDPR-Compliant Mini Hospital Management System
 
-**Course:** Information Security (CS-3002), Assignment #4
+A privacy-first hospital records dashboard demonstrating the CIA Triad and GDPR principles.
 **Stack:** Python 3.11 · Streamlit · SQLite · `hashlib` · `cryptography` (Fernet) · pandas · Altair
 
 We follow this plan phase by phase. Tick a box `[x]` when the item is done and tested.
@@ -52,7 +52,8 @@ IS_Assignment#4/
 
 **users**: `user_id INTEGER PK`, `username TEXT UNIQUE NOT NULL`, `password_hash TEXT NOT NULL`, `salt TEXT NOT NULL`, `role TEXT NOT NULL CHECK(role IN ('admin','doctor','receptionist'))`, `failed_attempts INTEGER DEFAULT 0`, `locked_until TEXT`
 
-Seed users (from the assignment): `admin/admin123` (admin), `Dr. Bob/doc123` (doctor), `Alice_recep/rec123` (receptionist)
+Seed users: `Umer_admin/admin123` (admin), `Dr. Ali/doc123` (doctor), `Ahmed_recep/rec123` (receptionist)
+Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real people.
 
 **patients**: `patient_id INTEGER PK`, `name TEXT NOT NULL` (Fernet ciphertext), `contact TEXT NOT NULL` (ciphertext), `diagnosis TEXT NOT NULL` (ciphertext), `anonymized_name TEXT`, `anonymized_contact TEXT`, `date_added TEXT NOT NULL`, `last_modified TEXT`, `retention_until TEXT NOT NULL`, `consent_given INTEGER NOT NULL CHECK(consent_given IN (0,1))`
 
