@@ -12,6 +12,7 @@ import streamlit as st
 import audit
 import config
 import database as db
+import ui
 
 
 # ---------------------------------------------------------------------------
@@ -25,14 +26,17 @@ def consent_gate(user: dict) -> str:
         st.session_state["consent_ok"] = True
         return "accepted"
 
-    _, col, _ = st.columns([1, 2.2, 1])
+    _, col, _ = st.columns([1, 2.1, 1])
     with col:
-        st.markdown("## 🔐 Privacy notice & consent")
-        with st.container(border=True):
+        st.markdown(f'<div class="mv-hero" style="padding-bottom:1rem">{ui.logo_mark(52)}'
+                    '<div class="mv-hero-title">Before you continue</div>'
+                    f'<p>Please review how {config.APP_NAME} handles personal data.</p></div>',
+                    unsafe_allow_html=True)
+        with ui.card("consent"):
             st.markdown(config.PRIVACY_NOTICE)
-        c1, c2 = st.columns(2)
-        accept = c1.button("✅ I accept", type="primary", width="stretch", key="consent_accept")
-        decline = c2.button("❌ Decline and log out", width="stretch", key="consent_decline")
+            c1, c2 = st.columns(2)
+            accept = c1.button("I accept", type="primary", width="stretch", key="consent_accept")
+            decline = c2.button("Decline and sign out", width="stretch", key="consent_decline")
 
     if accept:
         db.record_consent(user["user_id"])
@@ -67,13 +71,8 @@ def footer(app_started: datetime) -> None:
     except db.DatabaseError:
         last_sync = last_backup = "unavailable"
 
-    st.divider()
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.caption("🟢 Database online" if healthy else "🔴 Database unavailable")
-    c2.caption(f"⏱️ Uptime: {_fmt_duration(datetime.now() - app_started)}")
-    c3.caption(f"🔄 Last sync: {last_sync}")
-    c4.caption(f"💾 Last backup: {last_backup}")
-    c5.caption(f"🕒 Page refreshed: {datetime.now():%H:%M:%S}")
+    ui.footer_bar(healthy, _fmt_duration(datetime.now() - app_started), last_sync, last_backup,
+                  f"{datetime.now():%H:%M:%S}")
 
 
 # ---------------------------------------------------------------------------

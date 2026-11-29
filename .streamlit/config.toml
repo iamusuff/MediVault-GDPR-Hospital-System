@@ -1,0 +1,53 @@
+# MediVault theme: Apple system palette (light + dark), mirrored in ui.py CSS tokens.
+
+[client]
+toolbarMode = "minimal"          # hide developer options from end users
+showErrorDetails = "none"        # never show stack traces to users (errors are handled in-app)
+
+[server]
+runOnSave = false
+
+[browser]
+gatherUsageStats = false         # privacy: no telemetry
+
+[theme]
+font = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif"
+headingFont = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif"
+baseFontSize = 15
+baseRadius = "10px"
+buttonRadius = "10px"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+showWidgetBorder = false
+showSidebarBorder = true
+
+[theme.light]
+primaryColor = "#0071e3"
+backgroundColor = "#f2f2f7"
+secondaryBackgroundColor = "#e9e9ee"
+textColor = "#1d1d1f"
+linkColor = "#005bbf"
+borderColor = "#e2e2e7"
+dataframeBorderColor = "#e2e2e7"
+dataframeHeaderBackgroundColor = "#f7f7fa"
+chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+
+[theme.light.sidebar]
+backgroundColor = "#f6f6f9"
+secondaryBackgroundColor = "#e9e9ee"
+borderColor = "#e2e2e7"
+
+[theme.dark]
+primaryColor = "#0071e3"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#2c2c2e"
+textColor = "#f5f5f7"
+linkColor = "#4da6ff"
+borderColor = "#2c2c2e"
+dataframeBorderColor = "#2c2c2e"
+dataframeHeaderBackgroundColor = "#1c1c1e"
+chartCategoricalColors = ["#338ced", "#e76624", "#00a888", "#d28e05"]
+
+[theme.dark.sidebar]
+backgroundColor = "#161618"
+secondaryBackgroundColor = "#2c2c2e"
+borderColor = "#2c2c2e"

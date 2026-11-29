@@ -2,7 +2,7 @@
 app.py - MediVault entry point (run with:  streamlit run app.py)
 
 Flow:  bootstrap DB  ->  login page  ->  (session timeout check)  ->
-       role-based dashboard (RBAC)   ->  logout
+       consent banner  ->  role-based pages (RBAC)  ->  logout
 """
 
 import sys
@@ -15,20 +15,38 @@ import auth
 import components
 import config
 import database as db
-from views import admin_view, doctor_view, receptionist_view
+import ui
+from views import admin_view, analytics_view, doctor_view, gdpr_view, receptionist_view
 
-st.set_page_config(page_title=f"{config.APP_NAME} | Hospital", page_icon="🏥", layout="wide")
+st.set_page_config(page_title=f"{config.APP_NAME} | Hospital", page_icon=ui.logo_mark(64),
+                   layout="wide", initial_sidebar_state="expanded")
 
-# Each role is routed to exactly one dashboard (RBAC at the routing level).
-ROLE_VIEWS = {
-    config.ROLE_ADMIN: admin_view.render,
-    config.ROLE_DOCTOR: doctor_view.render,
-    config.ROLE_RECEPTIONIST: receptionist_view.render,
+ROLE_LABELS = {
+    config.ROLE_ADMIN: "Administrator",
+    config.ROLE_DOCTOR: "Doctor",
+    config.ROLE_RECEPTIONIST: "Receptionist",
 }
-ROLE_BADGES = {
-    config.ROLE_ADMIN: "🛡️ Admin",
-    config.ROLE_DOCTOR: "🩺 Doctor",
-    config.ROLE_RECEPTIONIST: "🗂️ Receptionist",
+
+# RBAC at the navigation level: each role sees ONLY its own pages.
+# (name, Phosphor icon, page function). Every page also re-checks permissions server-side.
+NAV = {
+    config.ROLE_ADMIN: [
+        ("Overview", "squares-four", admin_view.overview),
+        ("Patient records", "folder-user", admin_view.records),
+        ("Manage records", "note-pencil", admin_view.manage),
+        ("Audit log", "shield-check", admin_view.audit_log),
+        ("Analytics", "chart-line-up", analytics_view.render),
+        ("GDPR & retention", "scales", gdpr_view.render),
+        ("Backup & export", "cloud-arrow-down", admin_view.export),
+    ],
+    config.ROLE_DOCTOR: [
+        ("Patient records", "folder-user", doctor_view.render),
+    ],
+    config.ROLE_RECEPTIONIST: [
+        ("Register patient", "user-plus", receptionist_view.register),
+        ("Update record", "pencil-simple-line", receptionist_view.update),
+        ("Registered records", "list-bullets", receptionist_view.records),
+    ],
 }
 
 
@@ -82,26 +100,23 @@ def enforce_session_timeout() -> None:
 # Pages
 # ---------------------------------------------------------------------------
 def login_page() -> None:
-    _, col, _ = st.columns([1, 1.2, 1])
+    _, col, _ = st.columns([1, 1.05, 1])
     with col:
-        st.markdown(f"<h1 style='text-align:center'>🏥 {config.APP_NAME}</h1>", unsafe_allow_html=True)
-        st.markdown(f"<p style='text-align:center;color:gray'>{config.APP_TAGLINE}</p>",
-                    unsafe_allow_html=True)
-
+        ui.login_hero()
         flash = st.session_state.pop("flash", None)
         if flash:
-            st.info(flash)
+            ui.banner("info", flash)
 
         with st.form("login_form"):
-            username = st.text_input("Username")
-            password = st.text_input("Password", type="password")
-            submitted = st.form_submit_button("Log in", type="primary", width="stretch")
+            username = st.text_input("Username", placeholder="e.g. Dr. Ali")
+            password = st.text_input("Password", type="password", placeholder="Password")
+            submitted = st.form_submit_button("Sign in", type="primary", width="stretch")
 
         if submitted:
             try:
                 user, message = auth.authenticate(username, password)
             except db.DatabaseError as exc:
-                st.error(f"Login is temporarily unavailable. {exc}")
+                st.error(f"Sign-in is temporarily unavailable. {exc}")
                 return
             if user:
                 st.session_state["user"] = user
@@ -110,22 +125,28 @@ def login_page() -> None:
             else:
                 st.error(message)
 
-        st.caption("🔒 Passwords are stored as salted PBKDF2-SHA256 hashes. "
-                   f"Accounts lock after {config.MAX_FAILED_ATTEMPTS} failed attempts.")
+        ui.trust_row(["Salted PBKDF2 password hashes",
+                      f"Locks after {config.MAX_FAILED_ATTEMPTS} failed attempts",
+                      "Every action audited"])
 
 
-def sidebar(user: dict) -> None:
+def sidebar(user: dict) -> str:
+    """Brand, role-specific navigation, user card. Returns the selected page name."""
+    pages = NAV[user["role"]]
     with st.sidebar:
-        st.markdown(f"## 🏥 {config.APP_NAME}")
-        st.markdown(f"**User:** {user['username']}")
-        st.markdown(f"**Role:** {ROLE_BADGES.get(user['role'], user['role'])}")
+        ui.sidebar_brand()
+        st.html('<p class="mv-navhead">' + ROLE_LABELS[user["role"]] + "</p>")
+        page = st.radio("Navigation", [name for name, _, _ in pages], key="nav", label_visibility="collapsed")
+        ui.nav_icons([ico for _, ico, _ in pages])
+        ui.sidebar_user(user["username"], ROLE_LABELS[user["role"]])
         if st.session_state.get("consent_ok"):
-            st.caption(f"✅ Privacy notice v{config.PRIVACY_POLICY_VERSION} accepted")
-        st.caption(f"⏲️ Auto-logout after {config.SESSION_TIMEOUT_MINUTES} min of inactivity")
-        st.divider()
-        if st.button("🚪 Log out", width="stretch"):
-            logout(flash="You have been logged out.")
+            ui.sidebar_meta(f"Privacy notice v{config.PRIVACY_POLICY_VERSION} accepted", "ok")
+        ui.sidebar_meta(f"Auto sign-out after {config.SESSION_TIMEOUT_MINUTES} min idle", "clock")
+        st.write("")
+        if st.button("Sign out", width="stretch", key="logout_btn"):
+            logout(flash="You have been signed out.")
             st.rerun()
+    return page
 
 
 def dashboard(user: dict) -> None:
@@ -138,20 +159,21 @@ def dashboard(user: dict) -> None:
     if status == "pending":
         return
 
-    sidebar(user)
-    render = ROLE_VIEWS.get(user["role"])
-    if render is None:  # unknown role -> deny everything
+    pages = NAV.get(user["role"])
+    if not pages:  # unknown role -> deny everything
         st.error("Your account has no valid role. Contact the administrator.")
         return
+    selected = sidebar(user)
+    render = dict((name, fn) for name, _, fn in pages)[selected]
     try:
         render(user)
     except auth.AccessDenied as exc:
-        st.error(f"⛔ Access denied: {exc}")
+        st.error(f"Access denied: {exc}")
     except db.DatabaseError as exc:
-        st.error(f"⚠️ A database error occurred, please try again. ({exc})")
+        st.error(f"A database error occurred, please try again. ({exc})")
     except Exception as exc:  # last resort: never show a crash page (availability)
         print(f"[app] unexpected error: {exc!r}", file=sys.stderr)
-        st.error("⚠️ An unexpected error occurred. The incident was recorded; please retry.")
+        st.error("An unexpected error occurred. The incident was recorded; please retry.")
         audit.log_action(user["user_id"], user["role"], "error", f"Unexpected error: {type(exc).__name__}")
 
 
@@ -159,10 +181,11 @@ def dashboard(user: dict) -> None:
 # Main
 # ---------------------------------------------------------------------------
 def main() -> None:
+    ui.inject_css()
     try:
         st.session_state["app_started"] = bootstrap()
     except db.DatabaseError as exc:
-        st.error(f"⚠️ The system could not start: {exc}")
+        st.error(f"The system could not start: {exc}")
         st.stop()
 
     enforce_session_timeout()

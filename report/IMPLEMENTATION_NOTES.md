@@ -186,6 +186,26 @@ Action buttons such as "Anonymize Data" use Streamlit callbacks, so the metrics 
 
 ---
 
+## K. Dashboard design (Phase 9)
+
+The interface is designed for **trust**: colour means status, and every safeguard is visible. Design language: Apple system design, adapted from the author's own Astera Studio project.
+
+| Element | Implementation |
+|---|---|
+| Tokens | Apple system palette in `.streamlit/config.toml` (light and dark) mirrored as CSS variables in `ui.py` |
+| Colour rules | Blue = clickable; green/indigo/red/orange = status only, always **icon + word**, never colour alone; only "failed" is loud |
+| Materials | Frosted glass cards lit by a slowly drifting ambient glow; solid under *reduce transparency*, still under *reduce motion* |
+| Navigation | Sidebar with role-specific pages (RBAC also at navigation level), selection pill, Phosphor icons (outline → filled when selected) |
+| Data display | KPI strip (one panel, hairline dividers), status tiles ("Protection status"), recent-activity list, banners that state a problem once in plain words |
+| Icons | Phosphor (MIT), no emojis, text-only buttons |
+| Charts | Altair themed to the tokens, validated colour-blind-safe palette, inside cards with a "from the audit log · updated hh:mm:ss" footer |
+
+**Admin information architecture:** the six tabs became sidebar pages. A side benefit: the live analytics (5 s) and retention countdown (1 s) now refresh only while their page is open, not in the background.
+
+**Overview page (new):** KPI strip + "Protection status" tiles: audit-log integrity (live hash-chain check), encryption at rest, anonymization, data retention, backups, staff consent. Plus the latest audit entries. All three CIA properties are visible at a glance.
+
+---
+
 ## Z. Testing evidence (for the report; kept as the last section)
 
 | Phase | Automated checks | Result |
@@ -195,5 +215,6 @@ Action buttons such as "Anonymize Data" use Streamlit callbacks, so the metrics 
 | 5 + 6 (validation, three dashboards end to end, no-PII checks, anonymize, erase, backup, log contents) | 53 | All passed |
 | 7 + 8 (consent accept/decline, footer, purpose logging, Fernet decrypt, charts, retention timer, purge, policy, SAR, missing-key guard, corrupted-data guard) | 37 | All passed |
 | **Regression: all suites re-run after Phase 8** | **145** | **All passed** |
+| **Phase 10: committed suite in `tests/`, run against the redesigned app (data layer 25, auth/audit/validation 42, end-to-end 88)** | **155** | **All passed** |
 
 A bug found by these tests: `anonymize_all()` read a column its query did not select (in the corrupted-data fallback). It was fixed before commit.

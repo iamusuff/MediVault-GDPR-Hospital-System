@@ -138,17 +138,22 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 - [x] (Extra) GDPR rights: right to erasure (Manage Records), subject access JSON export (Art. 15) with purpose, staff consent records table
 - [x] (Extra) Purpose required before RAW view ("who accessed what data **and why**", from the scenario)
 
-### Phase 9: UI polish
-- [ ] Sidebar: user, role badge, navigation, logout
-- [ ] Metrics cards (total patients, logs today, expiring soon)
-- [ ] Consistent page title/icon, clean layout
+### Phase 9: UI polish (design system adapted from the author's Astera Studio project)
+- [x] Design tokens (Apple system palette) in `.streamlit/config.toml` (light **and** dark) + `ui.py` CSS
+- [x] Ambient drifting glow, frosted glass cards, KPI strip, status tiles, badges (icon + word), banners, footer bar
+- [x] Sidebar: logo mark, role-specific navigation (selection pill, Phosphor icons, filled when selected), avatar + role, sign out
+- [x] Admin tabs → sidebar pages (Overview, Patient records, Manage records, Audit log, Analytics, GDPR & retention, Backup & export); receptionist → 3 pages
+- [x] No emojis; Phosphor icons only (same family as Astera; MIT, see THIRD_PARTY_NOTICES.md); text-only buttons
+- [x] Apple chart theme for Altair; reduce-motion / reduce-transparency support
+- [x] Verified visually with Playwright screenshots in light and dark mode
 
 ### Phase 10: Testing (all 3 roles)
-- [ ] Admin: login, raw/anon toggle, anonymize, decrypt, logs, verify chain, export, graphs, purge
-- [ ] Doctor: sees only anonymized data; can't reach admin pages
-- [ ] Receptionist: add/edit works; never sees name/contact/diagnosis
-- [ ] Wrong password ×3 → lockout; DB file missing/locked → friendly error
-- [ ] Try to UPDATE a log row in SQLite → trigger blocks it; verify chain still OK
+- [x] Admin: login, raw/anon toggle, anonymize, decrypt, logs, verify chain, export, graphs, purge
+- [x] Doctor: sees only anonymized data; can't reach admin pages (1 nav item + server-side RBAC)
+- [x] Receptionist: add/edit works; never sees name/contact/diagnosis (real or masked) on any page
+- [x] Wrong password ×3 → lockout; missing key → refuses to start safely; corrupted value → handled
+- [x] Try to UPDATE a log row in SQLite → trigger blocks it; tampering detected by hash chain
+- [x] Committed test suite in `tests/` (155 checks): `test_data_layer.py`, `test_auth_audit_validation.py`, `test_e2e.py`
 
 ### Phase 11: Deliverables
 - [ ] `Assignment4.ipynb`: step-by-step commented walkthrough (setup → hashing → Fernet → masking → DB → logging → hash chain verify → retention)

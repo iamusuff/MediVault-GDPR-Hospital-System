@@ -16,6 +16,7 @@ import auth
 import database as db
 import gdpr
 import security
+import ui
 import validation
 
 
@@ -33,8 +34,8 @@ def show_flash() -> None:
 
 def add_patient_form(user: dict) -> None:
     auth.require_permission(user, "add_patient")
-    st.subheader("➕ Register a new patient")
     with st.form("add_patient_form", clear_on_submit=True):
+        ui.card_header("Register a new patient", "Encrypted on save and pseudonymized automatically.")
         name = st.text_input("Full name", placeholder="e.g. Hamza Khan", key="add_name")
         contact = st.text_input("Contact number", placeholder="e.g. 0300-1234567", key="add_contact")
         diagnosis = st.text_area("Diagnosis", placeholder="e.g. Hypertension", max_chars=200, key="add_diag")
@@ -65,13 +66,12 @@ def add_patient_form(user: dict) -> None:
 
 def edit_patient_form(user: dict, patient_ids: list) -> None:
     auth.require_permission(user, "edit_patient")
-    st.subheader("✏️ Update a patient record")
     if not patient_ids:
         st.info("No patient records exist yet.")
         return
-    st.caption("🔒 Current values are hidden for privacy. Fill in only the fields you want "
-               "to change; blank fields keep their existing value.")
     with st.form("edit_patient_form", clear_on_submit=True):
+        ui.card_header("Update a patient record", "Current values stay hidden. Fill in only what changes; "
+                       "blank fields keep their value.")
         patient_id = st.selectbox("Patient ID", patient_ids, key="edit_id")
         name = st.text_input("New full name", key="edit_name")
         contact = st.text_input("New contact number", key="edit_contact")
@@ -99,15 +99,16 @@ def edit_patient_form(user: dict, patient_ids: list) -> None:
 def delete_patient_form(user: dict, rows: list) -> None:
     """Admin only: GDPR Art. 17 right to erasure."""
     auth.require_permission(user, "delete_patient")
-    st.subheader("🗑️ Erase a patient record (Right to Erasure, GDPR Art. 17)")
     if not rows:
         st.info("No patient records exist.")
         return
     labels = {r["patient_id"]: f"#{r['patient_id']} - {security.safe_decrypt(r['name'])}" for r in rows}
     with st.form("delete_patient_form", clear_on_submit=True):
+        ui.card_header("Erase a patient record", "Right to erasure (GDPR Art. 17). Permanent, and recorded in the audit log.",
+                       ui.badge("warn", "Irreversible"))
         patient_id = st.selectbox("Patient", list(labels), format_func=labels.get, key="del_id")
         confirm = st.checkbox("I confirm this erasure is permanent and was requested/authorised.", key="del_confirm")
-        submitted = st.form_submit_button("Erase record", type="primary", key="del_submit")
+        submitted = st.form_submit_button("Erase record", key="del_submit")
 
     if not submitted:
         return

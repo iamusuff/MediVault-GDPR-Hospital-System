@@ -5,15 +5,18 @@ All constants (paths, roles, permissions, security limits, GDPR settings)
 live here so that behaviour can be tuned in one place.
 """
 
+import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "hospital.db"          # SQLite database file
-KEY_PATH = BASE_DIR / "secret.key"          # Fernet key (git-ignored!)
-BACKUP_DIR = BASE_DIR / "backups"           # Timestamped DB backups
+# Optional override (used for demos/tests so the real database is never touched)
+DATA_DIR = Path(os.environ.get("MEDIVAULT_DATA_DIR", BASE_DIR))
+DB_PATH = DATA_DIR / "hospital.db"          # SQLite database file
+KEY_PATH = DATA_DIR / "secret.key"          # Fernet key (git-ignored!)
+BACKUP_DIR = DATA_DIR / "backups"           # Timestamped DB backups
 
 APP_NAME = "MediVault"
 APP_TAGLINE = "GDPR-Compliant Hospital Management System"
