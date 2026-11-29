@@ -48,6 +48,13 @@ def db_cursor():
     conn = get_connection()
     try:
         yield conn
+        # Availability: remember when data was last written ("last synchronization")
+        if conn.total_changes > 0:
+            conn.execute(
+                "INSERT INTO system_meta(key, value) VALUES ('last_sync', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (now_str(),),
+            )
         conn.commit()
     except sqlite3.Error as exc:
         conn.rollback()
@@ -298,14 +305,20 @@ def anonymize_all() -> int:
     Returns the number of records that were not anonymized before."""
     newly = 0
     with db_cursor() as conn:
-        rows = conn.execute("SELECT patient_id, contact, anonymized_name FROM patients").fetchall()
+        rows = conn.execute(
+            "SELECT patient_id, contact, anonymized_name, anonymized_contact FROM patients"
+        ).fetchall()
         for r in rows:
             if r["anonymized_name"] is None:
                 newly += 1
-            contact = security.safe_decrypt(r["contact"], placeholder="")
+            try:
+                contact_mask = security.mask_contact(security.decrypt(r["contact"]))
+            except security.DecryptionError:
+                # Never overwrite a good mask with garbage if decryption fails (integrity)
+                contact_mask = r["anonymized_contact"] or "XXX-XXX-XXXX"
             conn.execute(
                 "UPDATE patients SET anonymized_name = ?, anonymized_contact = ? WHERE patient_id = ?",
-                (security.mask_name(r["patient_id"]), security.mask_contact(contact), r["patient_id"]),
+                (security.mask_name(r["patient_id"]), contact_mask, r["patient_id"]),
             )
     return newly
 
@@ -339,6 +352,16 @@ def has_consented(user_id: int, policy_version: str = config.PRIVACY_POLICY_VERS
             (user_id, policy_version),
         ).fetchone()
     return row is not None
+
+
+def get_consents() -> list:
+    """All staff consent records (demonstrable consent, Art. 7(1))."""
+    with db_cursor() as conn:
+        rows = conn.execute(
+            "SELECT u.username, u.role, c.policy_version, c.accepted_at "
+            "FROM consents c JOIN users u ON u.user_id = c.user_id ORDER BY c.accepted_at DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def record_consent(user_id: int, policy_version: str = config.PRIVACY_POLICY_VERSION) -> None:

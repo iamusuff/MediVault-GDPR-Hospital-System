@@ -5,12 +5,14 @@ Flow:  bootstrap DB  ->  login page  ->  (session timeout check)  ->
        role-based dashboard (RBAC)   ->  logout
 """
 
+import sys
 from datetime import datetime, timedelta
 
 import streamlit as st
 
 import audit
 import auth
+import components
 import config
 import database as db
 from views import admin_view, doctor_view, receptionist_view
@@ -36,6 +38,12 @@ ROLE_BADGES = {
 @st.cache_resource
 def bootstrap() -> datetime:
     """Create/seed the database and remember when the system started (uptime)."""
+    # If the database exists but the encryption key is gone, a new key would make
+    # every record unreadable, so refuse to start instead of silently generating one.
+    if config.DB_PATH.exists() and not config.KEY_PATH.exists():
+        raise db.DatabaseError(
+            "Encryption key 'secret.key' is missing. Restore it from backup. "
+            "Without it the encrypted patient data cannot be read.")
     if db.init_db():
         audit.log_action(None, "system", audit.SYSTEM_INIT, "Database created and seeded")
     return datetime.now()
@@ -111,6 +119,9 @@ def sidebar(user: dict) -> None:
         st.markdown(f"## 🏥 {config.APP_NAME}")
         st.markdown(f"**User:** {user['username']}")
         st.markdown(f"**Role:** {ROLE_BADGES.get(user['role'], user['role'])}")
+        if st.session_state.get("consent_ok"):
+            st.caption(f"✅ Privacy notice v{config.PRIVACY_POLICY_VERSION} accepted")
+        st.caption(f"⏲️ Auto-logout after {config.SESSION_TIMEOUT_MINUTES} min of inactivity")
         st.divider()
         if st.button("🚪 Log out", width="stretch"):
             logout(flash="You have been logged out.")
@@ -118,6 +129,15 @@ def sidebar(user: dict) -> None:
 
 
 def dashboard(user: dict) -> None:
+    # GDPR consent banner: the dashboard stays blocked until the notice is accepted.
+    status = components.consent_gate(user)
+    if status == "declined":
+        logout(details="Logged out after declining privacy notice",
+               flash="You must accept the privacy notice to use the system.")
+        st.rerun()
+    if status == "pending":
+        return
+
     sidebar(user)
     render = ROLE_VIEWS.get(user["role"])
     if render is None:  # unknown role -> deny everything
@@ -129,6 +149,10 @@ def dashboard(user: dict) -> None:
         st.error(f"⛔ Access denied: {exc}")
     except db.DatabaseError as exc:
         st.error(f"⚠️ A database error occurred, please try again. ({exc})")
+    except Exception as exc:  # last resort: never show a crash page (availability)
+        print(f"[app] unexpected error: {exc!r}", file=sys.stderr)
+        st.error("⚠️ An unexpected error occurred. The incident was recorded; please retry.")
+        audit.log_action(user["user_id"], user["role"], "error", f"Unexpected error: {type(exc).__name__}")
 
 
 # ---------------------------------------------------------------------------
@@ -147,6 +171,7 @@ def main() -> None:
         login_page()
     else:
         dashboard(user)
+    components.footer(st.session_state.get("app_started") or bootstrap())
 
 
 main()

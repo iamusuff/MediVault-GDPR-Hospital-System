@@ -70,8 +70,43 @@ ANON_OFFSET = 1000              # patient_id 21 -> ANON_1021
 # GDPR settings
 # ---------------------------------------------------------------------------
 DEFAULT_RETENTION_DAYS = 365    # storage limitation (Art. 5(1)(e))
+MIN_RETENTION_DAYS = 30
+MAX_RETENTION_DAYS = 3650
 RETENTION_WARNING_DAYS = 30     # highlight records expiring soon
 PRIVACY_POLICY_VERSION = "1.0"  # bump to force users to re-consent
+
+# Staff must state WHY before identifiable data is revealed (accountability, Art. 5(2))
+ACCESS_PURPOSES = [
+    "Ongoing patient treatment",
+    "Data subject access request (Art. 15)",
+    "Data correction / rectification (Art. 16)",
+    "Legal or regulatory obligation",
+    "Internal audit / incident investigation",
+]
+
+# Privacy notice shown in the user consent banner (GDPR Art. 7, 12, 13)
+PRIVACY_NOTICE = f"""
+**{APP_NAME} Staff Privacy Notice (v{PRIVACY_POLICY_VERSION})**
+
+Before using this system, please read how personal data is handled:
+
+- **Purpose:** patient records are processed only for medical treatment and hospital administration.
+- **Need-to-know access:** you will see only the data your role requires. Doctors see pseudonymized
+  records, receptionists see no personal data, and identifiable data is restricted to administrators.
+- **Protection:** names, contacts and diagnoses are encrypted at rest (Fernet); passwords are hashed.
+- **Accountability:** every action you take (logins, views, changes, exports) is recorded in a
+  tamper-evident audit log together with your username, role and time.
+- **Retention:** patient records are kept only for the configured retention period and then purged.
+- **Your duty:** do not copy, share or export patient data outside approved purposes.
+
+By clicking **"I accept"** you confirm that you have read this notice and agree to process data
+in line with it. If you decline, you will be logged out.
+"""
+
+# ---------------------------------------------------------------------------
+# Dashboard refresh
+# ---------------------------------------------------------------------------
+LIVE_REFRESH_SECONDS = 5        # real-time activity graphs refresh interval
 
 # ---------------------------------------------------------------------------
 # Timestamp format used across DB and logs

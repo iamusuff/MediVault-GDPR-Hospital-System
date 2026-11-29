@@ -10,6 +10,9 @@ secret.key
 .streamlit/secrets.toml
 
 # Generated data / backups
+# hospital.db is auto-created and seeded on first run. It is useless on GitHub
+# without secret.key, but it IS included in the assignment submission folder/zip.
+hospital.db
 backups/
 *.db-journal
 

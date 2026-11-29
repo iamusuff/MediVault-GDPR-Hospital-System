@@ -151,10 +151,49 @@ Action buttons such as "Anonymize Data" use Streamlit callbacks, so the metrics 
 
 ---
 
-## F. Testing evidence (for the report)
+## I. Availability (Phase 7)
+
+| Spec item | Implementation |
+|---|---|
+| 3.i Responsive | Startup work cached once (`st.cache_resource`); Fernet key loaded once; each DB operation uses a short-lived SQLite connection (SQLite connections must not be shared across Streamlit's threads; opening one is sub-millisecond). |
+| 3.ii Error handling | `try/except` around login, DB access and backups; all sqlite errors become `DatabaseError` with a friendly message; a last-resort `except Exception` in the dashboard shows a message instead of a crash page and logs an `error` entry. |
+| 3.iii Backup/export | CSV exports + SQLite online backup (Phase 6). |
+| 3.iv Footer | 🟢/🔴 DB status (live health probe), **uptime** since server start, **last sync** (time of the last successful DB write, updated automatically inside the DB layer), last backup, page refresh time. Shown on the login page and every dashboard. |
+
+**Extra safeguards**
+- **Missing key guard:** if `hospital.db` exists but `secret.key` is missing, the app **refuses to start** with a clear message instead of generating a new key (which would make every record permanently unreadable). Tested: removing the key blocks startup; restoring it recovers.
+- **Corrupted value guard:** if a value cannot be decrypted, "Anonymize Data" keeps the existing mask instead of overwriting it with garbage (integrity + availability).
+
+**GitHub note (does not affect the submission):** `hospital.db` is git-ignored because it is useless without `secret.key`; the app creates and seeds a fresh database automatically on first run. Both files **are** included in the submission folder.
+
+---
+
+## J. BONUS features (Phase 8)
+
+| Bonus item (spec) | What we built | Where |
+|---|---|---|
+| Fernet encryption for reversible anonymization | Name/contact/diagnosis encrypted at rest. Admin can **decrypt one record** after choosing a **purpose**; the result is shown once and not kept in the session; logged as `decrypt` with the purpose. | Admin → Patient Records → "Decrypt & reveal a single record" |
+| Real-time activity graphs | KPI tiles (actions today, logins, security events, active users) + 3 charts: **actions per day stacked by role**, actions by type, actions by user. **Live refresh every 5 s** (`st.fragment(run_every=5)`), toggle to pause; hover tooltips; table view. | Admin → 📊 Analytics |
+| User consent banner | Privacy notice (purpose, need-to-know access, encryption, logging, retention, staff duty) shown after login; **dashboard blocked** until "I accept"; "Decline" logs the user out. Stored per user and **policy version** (bumping the version forces re-consent) and logged. | After login (all roles) |
+| Data retention timer | **Live countdown ticking every second** to the next record expiry; per-record days-left progress bar and status (🔴 Expired / 🟠 Expiring soon / 🟢 Active, icon + text, not colour alone); warning banner on the admin dashboard; **purge** with confirmation, logged with record IDs; configurable retention period for new records (logged). | Admin → 🧾 GDPR & Retention |
+
+**Extras beyond the bonus list**
+- **Purpose of access ("why"):** the scenario requires audit trails of *who* accesses *what* and *why*. Raw (decrypted) view, single-record decryption and subject-access exports all require choosing a purpose from a fixed list, and the purpose is written to the audit log.
+- **Subject access request (Art. 15):** one-click JSON export of everything held about a patient, plus purpose, legal basis, retention date and recipients. Two-step ("Prepare export" → "Download") so it is logged exactly once.
+- **Staff consent records (Art. 7(1)):** table of who accepted which policy version and when.
+- **Charts:** colour-blind-safe palette validated with an automated checker (adjacent CVD ΔE ≥ 11 in light and dark mode); each role keeps a fixed colour.
+- **Session safety for live sections:** auto-refreshing parts check the inactivity timeout and trigger a logout, so live charts never keep a stale session alive.
+
+---
+
+## Z. Testing evidence (for the report; kept as the last section)
 
 | Phase | Automated checks | Result |
 |---|---|---|
 | 2 (DB + security core) | 24 | All passed |
 | 4 (auth, RBAC, lockout, timeout, hash chain, app flow) | 31 | All passed |
 | 5 + 6 (validation, three dashboards end to end, no-PII checks, anonymize, erase, backup, log contents) | 53 | All passed |
+| 7 + 8 (consent accept/decline, footer, purpose logging, Fernet decrypt, charts, retention timer, purge, policy, SAR, missing-key guard, corrupted-data guard) | 37 | All passed |
+| **Regression: all suites re-run after Phase 8** | **145** | **All passed** |
+
+A bug found by these tests: `anonymize_all()` read a column its query did not select (in the corrupted-data fallback). It was fixed before commit.

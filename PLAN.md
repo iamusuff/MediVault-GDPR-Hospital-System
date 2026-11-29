@@ -124,17 +124,19 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 - [x] List shows only patient_id, date_added, last_modified, consent status (no real **or masked** data, per workflow step 5)
 
 ### Phase 7: Availability
-- [ ] `try/except` around all DB calls and logins with friendly `st.error` messages (mostly done; final review)
-- [ ] Cached DB connection/key (`st.cache_resource`) to keep it responsive
+- [x] `try/except` around all DB calls and logins with friendly `st.error` messages + last-resort catch-all in the dashboard (logged as `error`)
+- [x] Responsiveness: bootstrap cached with `st.cache_resource`; Fernet key cached in memory; short-lived SQLite connections per operation (thread-safe across Streamlit sessions, no stale handles)
 - [x] Backup: CSV download + "Create DB backup" (SQLite online backup → `backups/hospital_<timestamp>.db`), done in Phase 6 Export tab
-- [ ] **Footer:** system uptime (since app start), last sync time, DB status 🟢/🔴
+- [x] **Footer:** DB status 🟢/🔴, system uptime, last sync (auto-updated on every DB write), last backup, page refresh time; on login page and dashboards
+- [x] Safety: app refuses to start if `hospital.db` exists but `secret.key` is missing (no silent new key); anonymize never overwrites a good mask if decryption fails
 
 ### Phase 8: BONUS features (+2) ⭐ (must do)
-- [ ] **Fernet reversible anonymization**: data encrypted at rest; admin can "Decrypt & reveal" a record (logged)
-- [ ] **Real-time activity graphs** (admin): actions per day (line/bar), actions by role, actions by type (Altair)
-- [ ] **User consent banner**: shown after login until the user accepts the privacy notice; stored in the `consents` table and logged; app is blocked until accepted
-- [ ] **Data retention timer**: each patient gets `retention_until` (configurable, e.g. 365 days); a column shows "days remaining" with a countdown; expired rows are highlighted; admin "Purge expired records" (logged); patient consent checkbox on add
-- [ ] (Extra) GDPR rights panel: right to erasure + data-access export for a single patient
+- [x] **Fernet reversible anonymization**: data encrypted at rest; admin "Decrypt & reveal a single record" with mandatory purpose (logged); shown once only
+- [x] **Real-time activity graphs** (admin Analytics tab, live refresh every 5 s): actions per day stacked by role, actions by type, actions by user, KPI tiles, table view; validated colour-blind-safe palette (light + dark)
+- [x] **User consent banner**: privacy notice after login; dashboard blocked until accepted; decline → logged out; stored in `consents` and logged; remembered per policy version
+- [x] **Data retention timer**: live countdown ticking every second to the next expiry; per-record days-left progress bar + 🔴/🟠/🟢 status; expired banner; confirmed purge (logged with IDs); configurable retention policy for new records
+- [x] (Extra) GDPR rights: right to erasure (Manage Records), subject access JSON export (Art. 15) with purpose, staff consent records table
+- [x] (Extra) Purpose required before RAW view ("who accessed what data **and why**", from the scenario)
 
 ### Phase 9: UI polish
 - [ ] Sidebar: user, role badge, navigation, logout

@@ -10,7 +10,10 @@ import streamlit as st
 
 import audit
 import auth
+import config
 import database as db
+import gdpr
+from views import analytics_view, gdpr_view
 from views.common import anonymized_df, log_view_once, raw_df, to_csv_bytes
 from views.patient_forms import (add_patient_form, delete_patient_form, edit_patient_form,
                                  flash, show_flash)
@@ -42,13 +45,21 @@ def _records_tab(user: dict, rows: list) -> None:
     mode = st.radio("View mode", ["🕶️ Anonymized", "🔓 Raw (decrypted)"], horizontal=True, key="view_mode")
     if mode.startswith("🔓"):
         auth.require_permission(user, "view_raw")
-        log_view_once(user, "admin_raw", f"Viewed RAW decrypted patient data ({len(rows)} records)")
-        st.warning("⚠️ Identifiable personal data is shown. Every access is recorded in the audit log.")
-        st.dataframe(raw_df(rows), hide_index=True)
+        purpose = st.selectbox("Purpose of access (required, recorded in the audit log)",
+                               config.ACCESS_PURPOSES, index=None, placeholder="Select a purpose...",
+                               key="raw_purpose")
+        if purpose is None:
+            st.info("🔒 State why you need identifiable data before it is revealed.")
+        else:
+            log_view_once(user, f"admin_raw:{purpose}",
+                          f"Viewed RAW decrypted patient data ({len(rows)} records) - purpose: {purpose}")
+            st.warning("⚠️ Identifiable personal data is shown. This access and its purpose are logged.")
+            st.dataframe(raw_df(rows), hide_index=True)
     else:
         auth.require_permission(user, "view_anonymized")
         log_view_once(user, "admin_anon", f"Viewed anonymized patient data ({len(rows)} records)")
         st.dataframe(anonymized_df(rows, only_anonymized=False), hide_index=True)
+        _decrypt_one(user, rows)
 
     pending = sum(1 for r in rows if r["anonymized_name"] is None)
     st.divider()
@@ -57,6 +68,27 @@ def _records_tab(user: dict, rows: list) -> None:
     c2.caption(f"Pseudonymizes names (`ANON_xxxx`) and masks contacts (`XXX-XXX-1234`). "
                f"**{pending}** record(s) currently pending. Original values stay encrypted "
                "(Fernet) and are only visible in raw mode.")
+
+
+def _decrypt_one(user: dict, rows: list) -> None:
+    """BONUS: reversible anonymization. Re-identify ONE record with Fernet,
+    only after stating a purpose. The result is shown once (not kept in session)."""
+    if not rows:
+        return
+    with st.expander("🔓 Decrypt & reveal a single record (Fernet reversible anonymization)"):
+        labels = {r["patient_id"]: r["anonymized_name"] or f"#{r['patient_id']} (pending)" for r in rows}
+        c1, c2 = st.columns(2)
+        pid = c1.selectbox("Record", list(labels), format_func=labels.get, key="decrypt_id")
+        purpose = c2.selectbox("Purpose", config.ACCESS_PURPOSES, index=None,
+                               placeholder="Select a purpose...", key="decrypt_purpose")
+        if st.button("Decrypt record", key="decrypt_btn", disabled=purpose is None):
+            try:
+                rec = gdpr.decrypt_record(user, pid, purpose)
+                st.success(f"**{rec['pseudonym'] or '#' + str(rec['patient_id'])}** → "
+                           f"**{rec['name']}** · {rec['contact']} · {rec['diagnosis']}")
+                st.caption("Shown once for this request. The decryption and its purpose were logged.")
+            except ValueError as exc:
+                st.error(str(exc))
 
 
 def _manage_tab(user: dict, rows: list) -> None:
@@ -172,13 +204,23 @@ def render(user: dict) -> None:
     m3.metric("Pending anonymization", sum(1 for r in rows if r["anonymized_name"] is None))
     m4.metric("Log entries today", logs_today)
 
-    t_rec, t_manage, t_audit, t_export = st.tabs(
-        ["📋 Patient Records", "✏️ Manage Records", "🔍 Integrity Audit Log", "💾 Backup & Export"])
+    expired = len(db.get_expired_patient_ids())
+    if expired:
+        st.warning(f"🔴 {expired} record(s) have passed their retention date. "
+                   "Review them in the **GDPR & Retention** tab.")
+
+    t_rec, t_manage, t_audit, t_analytics, t_gdpr, t_export = st.tabs(
+        ["📋 Patient Records", "✏️ Manage Records", "🔍 Integrity Audit Log",
+         "📊 Analytics", "🧾 GDPR & Retention", "💾 Backup & Export"])
     with t_rec:
         _records_tab(user, rows)
     with t_manage:
         _manage_tab(user, rows)
     with t_audit:
         _audit_tab(user)
+    with t_analytics:
+        analytics_view.render(user)
+    with t_gdpr:
+        gdpr_view.render(user)
     with t_export:
         _export_tab(user, rows)

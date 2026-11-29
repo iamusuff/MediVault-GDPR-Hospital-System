@@ -14,6 +14,7 @@ import streamlit as st
 import audit
 import auth
 import database as db
+import gdpr
 import security
 import validation
 
@@ -54,7 +55,8 @@ def add_patient_form(user: dict) -> None:
         return
 
     patient_id = db.add_patient(clean["name"], clean["contact"], clean["diagnosis"],
-                                consent_given=True, added_by=user["user_id"])
+                                consent_given=True, added_by=user["user_id"],
+                                retention_days=gdpr.get_retention_days())
     audit.log_action(user["user_id"], user["role"], audit.ADD,
                      f"Added patient #{patient_id} (encrypted at rest, auto-pseudonymized)")
     flash(f"Patient #{patient_id} saved securely (encrypted and pseudonymized).")
