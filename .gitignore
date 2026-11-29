@@ -24,3 +24,8 @@ Assignment 4.pdf
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Report: personal details and the generated PDF (contain name / roll number)
+report/student.json
+report/*.pdf
+report/_build/

@@ -156,13 +156,13 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 - [x] Committed test suite in `tests/` (155 checks): `test_data_layer.py`, `test_auth_audit_validation.py`, `test_e2e.py`
 
 ### Phase 11: Deliverables
-- [ ] `Assignment4.ipynb`: step-by-step commented walkthrough (setup → hashing → Fernet → masking → DB → logging → hash chain verify → retention)
-- [ ] CIA architecture diagram (PNG)
-- [ ] Screenshots: login, consent banner, admin raw vs anonymized, anonymize action, doctor view, receptionist form, audit log, graphs, footer
-- [ ] **Report PDF (3–5 pages)**: overview + diagram, screenshots, CIA implementation, GDPR alignment table (Art. 5 principles, Art. 7 consent, Art. 17 erasure, Art. 25 by design, Art. 30 records, Art. 32 security), demo video link
-- [ ] Optional 2–3 min demo video (Drive link in report)
-- [ ] `README.md` with run instructions: `pip install -r requirements.txt` → `streamlit run app.py`
-- [ ] Final submission zip: code + `hospital.db` + `secret.key` + notebook + report
+- [x] `Assignment4.ipynb`: step-by-step commented walkthrough, executed (39 cells, 0 errors)
+- [x] CIA architecture diagram (`report/diagram.svg` → `report/diagram_cia_layers.png`)
+- [x] Screenshots (20, scenario-driven, `tools/capture_screenshots.py` → `report/screenshots/`)
+- [x] **Report PDF (5 pages)** built by `report/build_report.py`; personal details from git-ignored `report/student.json` (placeholders until filled in)
+- [ ] Optional 2–3 min demo video: **paused at the user's request**
+- [x] `README.md` with run instructions, screenshots, structure, tests
+- [ ] Final submission folder: code + `hospital.db` + `secret.key` + notebook + report PDF (after the user fills in student.json)
 
 ---
 

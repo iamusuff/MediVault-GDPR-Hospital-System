@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" font-family="-apple-system, 'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#8e8e93"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="640" fill="#ffffff"/>
+
+  <!-- 1. Users -->
+  <text x="20" y="26" font-size="12" font-weight="700" fill="#636366" letter-spacing="0.06em">USERS (ROLE-BASED)</text>
+  <g font-size="14" font-weight="600" fill="#1d1d1f">
+    <rect x="200" y="12" width="180" height="34" rx="17" fill="#f2f2f7" stroke="#d1d1d6"/>
+    <text x="290" y="34" text-anchor="middle">Admin</text>
+    <rect x="410" y="12" width="180" height="34" rx="17" fill="#f2f2f7" stroke="#d1d1d6"/>
+    <text x="500" y="34" text-anchor="middle">Doctor</text>
+    <rect x="620" y="12" width="180" height="34" rx="17" fill="#f2f2f7" stroke="#d1d1d6"/>
+    <text x="710" y="34" text-anchor="middle">Receptionist</text>
+  </g>
+  <line x1="500" y1="48" x2="500" y2="70" stroke="#8e8e93" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- 2. Presentation -->
+  <text x="20" y="92" font-size="12" font-weight="700" fill="#636366" letter-spacing="0.06em">STREAMLIT DASHBOARD</text>
+  <rect x="200" y="74" width="600" height="40" rx="12" fill="#eef5ff" stroke="#9cc3f5"/>
+  <text x="500" y="99" text-anchor="middle" font-size="13.5" fill="#1d1d1f"><tspan font-weight="600">Login</tspan> → <tspan font-weight="600">Consent banner</tspan> → <tspan font-weight="600">Role pages</tspan> (only the pages a role may use) → Sign out</text>
+  <line x1="500" y1="116" x2="500" y2="138" stroke="#8e8e93" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- 3. CIA layers -->
+  <text x="20" y="160" font-size="12" font-weight="700" fill="#636366" letter-spacing="0.06em">CIA SECURITY LAYERS</text>
+  <!-- Confidentiality -->
+  <rect x="20" y="168" width="310" height="262" rx="16" fill="#eef5ff" stroke="#0071e3" stroke-width="1.5"/>
+  <rect x="20" y="168" width="310" height="40" rx="16" fill="#0071e3"/>
+  <rect x="20" y="192" width="310" height="16" fill="#0071e3"/>
+  <text x="175" y="194" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Confidentiality</text>
+  <g font-size="12.5" fill="#1d1d1f">
+    <text x="36" y="232">• PBKDF2-SHA256 salted password hashes</text>
+    <text x="36" y="256">• Login, 3-strike lockout, 15-min timeout</text>
+    <text x="36" y="280">• RBAC: navigation + server-side checks</text>
+    <text x="36" y="304">• Fernet encryption at rest (name,</text>
+    <text x="48" y="320">contact, diagnosis); key kept separately</text>
+    <text x="36" y="344">• Pseudonymize ANON_1021, mask</text>
+    <text x="48" y="360">XXX-XXX-4592, generalize diagnosis</text>
+    <text x="36" y="384">• Stated purpose before raw data;</text>
+    <text x="48" y="400">single-record reversible decryption</text>
+  </g>
+  <!-- Integrity -->
+  <rect x="345" y="168" width="310" height="262" rx="16" fill="#eefaf1" stroke="#1e7f3b" stroke-width="1.5"/>
+  <rect x="345" y="168" width="310" height="40" rx="16" fill="#1e7f3b"/>
+  <rect x="345" y="192" width="310" height="16" fill="#1e7f3b"/>
+  <text x="500" y="194" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Integrity</text>
+  <g font-size="12.5" fill="#1d1d1f">
+    <text x="361" y="232">• Input validation (name, contact,</text>
+    <text x="373" y="248">diagnosis) + parameterized SQL</text>
+    <text x="361" y="272">• CHECK / UNIQUE / FOREIGN KEY</text>
+    <text x="373" y="288">constraints in the database</text>
+    <text x="361" y="312">• Append-only audit log (triggers</text>
+    <text x="373" y="328">block UPDATE and DELETE)</text>
+    <text x="361" y="352">• SHA-256 hash chain: who, what,</text>
+    <text x="373" y="368">when, why; tampering detected</text>
+    <text x="361" y="392">• Integrity Audit Log (Admin only),</text>
+    <text x="373" y="408">verify + checksummed export</text>
+  </g>
+  <!-- Availability -->
+  <rect x="670" y="168" width="310" height="262" rx="16" fill="#f3f2ff" stroke="#5856d6" stroke-width="1.5"/>
+  <rect x="670" y="168" width="310" height="40" rx="16" fill="#5856d6"/>
+  <rect x="670" y="192" width="310" height="16" fill="#5856d6"/>
+  <text x="825" y="194" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Availability</text>
+  <g font-size="12.5" fill="#1d1d1f">
+    <text x="686" y="232">• try/except around logins and every</text>
+    <text x="698" y="248">DB call; friendly errors, no crashes</text>
+    <text x="686" y="272">• SQLite online backup + CSV exports</text>
+    <text x="698" y="288">(anonymized, encrypted, logs)</text>
+    <text x="686" y="312">• Footer: DB health, uptime,</text>
+    <text x="698" y="328">last sync, last backup</text>
+    <text x="686" y="352">• Missing-key guard; corrupted values</text>
+    <text x="698" y="368">never overwrite good data</text>
+    <text x="686" y="392">• Cached startup, short-lived</text>
+    <text x="698" y="408">connections (responsive)</text>
+  </g>
+
+  <!-- 4. GDPR band -->
+  <rect x="20" y="446" width="960" height="70" rx="14" fill="#fff6e8" stroke="#ff9500" stroke-width="1.3"/>
+  <text x="500" y="468" text-anchor="middle" font-size="14" font-weight="700" fill="#b25000">GDPR layer (across all three)</text>
+  <text x="500" y="490" text-anchor="middle" font-size="12.5" fill="#1d1d1f">Consent banner (Art. 7) · Data minimization &amp; retention timer with purge (Art. 5) · Pseudonymization (Art. 4(5))</text>
+  <text x="500" y="506" text-anchor="middle" font-size="12.5" fill="#1d1d1f">Subject access export (Art. 15) · Right to erasure (Art. 17) · Privacy by design (Art. 25) · Audit records (Art. 30) · Security (Art. 32)</text>
+  <line x1="500" y1="518" x2="500" y2="538" stroke="#8e8e93" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- 5. Data -->
+  <text x="20" y="560" font-size="12" font-weight="700" fill="#636366" letter-spacing="0.06em">DATA (SQLITE)</text>
+  <g font-size="12.5" fill="#1d1d1f">
+    <rect x="160" y="542" width="150" height="80" rx="12" fill="#f2f2f7" stroke="#d1d1d6"/>
+    <text x="235" y="566" text-anchor="middle" font-weight="700">users</text>
+    <text x="235" y="586" text-anchor="middle" fill="#636366">hash + salt, role</text>
+    <text x="235" y="604" text-anchor="middle" fill="#636366">lockout state</text>
+    <rect x="320" y="542" width="190" height="80" rx="12" fill="#f2f2f7" stroke="#d1d1d6"/>
+    <text x="415" y="566" text-anchor="middle" font-weight="700">patients</text>
+    <text x="415" y="586" text-anchor="middle" fill="#636366">encrypted PII + anonymized_*</text>
+    <text x="415" y="604" text-anchor="middle" fill="#636366">retention, consent</text>
+    <rect x="520" y="542" width="150" height="80" rx="12" fill="#f2f2f7" stroke="#d1d1d6"/>
+    <text x="595" y="566" text-anchor="middle" font-weight="700">logs</text>
+    <text x="595" y="586" text-anchor="middle" fill="#636366">append-only</text>
+    <text x="595" y="604" text-anchor="middle" fill="#636366">hash-chained</text>
+    <rect x="680" y="542" width="150" height="80" rx="12" fill="#f2f2f7" stroke="#d1d1d6"/>
+    <text x="755" y="566" text-anchor="middle" font-weight="700">consents · meta</text>
+    <text x="755" y="586" text-anchor="middle" fill="#636366">policy version</text>
+    <text x="755" y="604" text-anchor="middle" fill="#636366">last sync / backup</text>
+    <rect x="850" y="542" width="130" height="80" rx="12" fill="#ffffff" stroke="#0071e3" stroke-dasharray="5 4"/>
+    <text x="915" y="566" text-anchor="middle" font-weight="700">secret.key</text>
+    <text x="915" y="586" text-anchor="middle" fill="#636366">Fernet key,</text>
+    <text x="915" y="604" text-anchor="middle" fill="#636366">stored apart</text>
+  </g>
+</svg>
