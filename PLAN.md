@@ -74,18 +74,20 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 - [x] Folder structure + `config.py`
 
 ### Phase 2: Database layer (`database.py`)
-- [ ] `get_connection()` with `try/except sqlite3.Error`, foreign keys ON
-- [ ] `init_db()`: create tables, CHECK constraints, log-protection triggers
-- [ ] `seed_data()`: 3 users (hashed passwords) + ~10 fake patients (encrypted)
-- [ ] CRUD: `add_patient`, `update_patient`, `get_patients`, `delete_patient`
-- [ ] Every function returns safely on DB error (no app crash)
+- [x] `get_connection()` with `try/except sqlite3.Error`, foreign keys ON
+- [x] `init_db()`: create tables, CHECK constraints, log-protection triggers
+- [x] `seed_data()`: 3 users (hashed passwords) + 10 fake patients (encrypted)
+- [x] CRUD: `add_patient`, `update_patient`, `get_patients`, `delete_patient`, `anonymize_all`, retention queries, consent, meta, `backup_database`
+- [x] Every sqlite error is wrapped in `DatabaseError` (with rollback) so the UI can catch it and show a friendly message instead of crashing
+- Decision: seeded patients are "legacy paper records" **not yet anonymized** → Admin's "Anonymize Data" button has real work (good for screenshots). New patients are pseudonymized automatically on insert (privacy by design).
+- Decision: 2 seed patients are already past retention and 2 are close to expiry, so the retention timer/purge can be demonstrated.
 
 ### Phase 3: Security core (`security.py`), Confidentiality
-- [ ] `hash_password(pw, salt)` / `verify_password()` with PBKDF2-HMAC-SHA256
-- [ ] `load_or_create_key()` → `secret.key`
-- [ ] `encrypt(text)` / `decrypt(token)` with Fernet **(BONUS)**
-- [ ] `mask_name(id)` → `ANON_1021`; `mask_contact(c)` → `XXX-XXX-4592`
-- [ ] `mask_diagnosis()` → `[REDACTED]` for the receptionist view
+- [x] `hash_password(pw, salt)` / `verify_password()` with PBKDF2-HMAC-SHA256 (done early, needed for seeding)
+- [x] `load_or_create_key()` → `secret.key`
+- [x] `encrypt(text)` / `decrypt(token)` with Fernet **(BONUS)** + `safe_decrypt()` fallback
+- [x] `mask_name(id)` → `ANON_1021`; `mask_contact(c)` → `XXX-XXX-4592`
+- [x] `mask_diagnosis()` → `[REDACTED]` for the receptionist view
 
 ### Phase 4: Authentication + RBAC (`app.py`)
 - [ ] Login page (username/password) inside `try/except`
