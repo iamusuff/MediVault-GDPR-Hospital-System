@@ -150,17 +150,20 @@ SEED_PATIENTS = [
 ]
 
 
-def init_db() -> None:
-    """Create tables/triggers and seed demo data on first run."""
+def init_db() -> bool:
+    """Create tables/triggers and seed demo data on first run.
+    Returns True if the database was freshly seeded."""
     with db_cursor() as conn:
         conn.executescript(SCHEMA)
         user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        if user_count == 0:
+        seeded = user_count == 0
+        if seeded:
             _seed(conn)
         conn.execute(
             "INSERT OR IGNORE INTO system_meta(key, value) VALUES ('db_created', ?)",
             (now_str(),),
         )
+    return seeded
 
 
 def _seed(conn: sqlite3.Connection) -> None:

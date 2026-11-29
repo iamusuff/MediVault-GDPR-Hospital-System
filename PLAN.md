@@ -3,7 +3,7 @@
 A privacy-first hospital records dashboard demonstrating the CIA Triad and GDPR principles.
 **Stack:** Python 3.11 · Streamlit · SQLite · `hashlib` · `cryptography` (Fernet) · pandas · Altair
 
-We follow this plan phase by phase. Tick a box `[x]` when the item is done and tested.
+We follow this plan phase by phase. Every design decision or deviation from the spec is recorded in `report/IMPLEMENTATION_NOTES.md` for the report. Tick a box `[x]` when the item is done and tested.
 
 ---
 
@@ -16,7 +16,7 @@ We follow this plan phase by phase. Tick a box `[x]` when the item is done and t
 | Name / contact / diagnosis at rest | Encrypted with **Fernet** (reversible) | Bonus item + confidentiality at rest |
 | Masked display values | `ANON_<id+1000>` for names, `XXX-XXX-1234` for contacts | Matches the examples in the assignment |
 | Doctor view | Pseudonym + masked contact + diagnosis | Doctors need the diagnosis to treat patients but not the identity (GDPR pseudonymization, Art. 4(5) / Art. 9(2)(h)) |
-| Receptionist view | Patient ID, pseudonym, date added; **no** diagnosis/contact/name shown; can add/edit via blank fields | "Add/edit but cannot view sensitive data" |
+| Receptionist view | Patient ID, date added, last modified, consent status only; **no** real or masked personal data; can add/edit via blank fields | "Cannot view sensitive data" (Req 1.iii.c) and "cannot view masked data" (Workflow step 5) |
 | Audit log | Append-only table, protected by SQLite triggers that block UPDATE/DELETE, plus a **hash chain** (each row stores the SHA-256 of the previous row) | Integrity: tampering can be detected |
 | Fernet key | `secret.key` file, git-ignored, generated on first run | Never push keys to GitHub; included in the final submission zip only |
 
@@ -89,19 +89,20 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 - [x] `mask_name(id)` → `ANON_1021`; `mask_contact(c)` → `XXX-XXX-4592`
 - [x] `mask_diagnosis()` → `[REDACTED]` for the receptionist view
 
-### Phase 4: Authentication + RBAC (`app.py`)
-- [ ] Login page (username/password) inside `try/except`
-- [ ] Account lockout after 3 failed attempts (5 min), logged
-- [ ] `st.session_state` holds user_id, username, role
-- [ ] Permission matrix (`config.PERMISSIONS`) + `require_permission()` check before every action
-- [ ] Logout button; session timeout after 15 min of inactivity
+### Phase 4: Authentication + RBAC (`auth.py`, `app.py`)
+- [x] Login page (username/password) inside `try/except`
+- [x] Account lockout after 3 failed attempts (5 min), logged
+- [x] `st.session_state` holds user_id, username, role (never hash/salt)
+- [x] Permission matrix (`config.PERMISSIONS`) + `require_permission()` check before every action
+- [x] Logout button; session timeout after 15 min of inactivity
+- [x] Placeholder dashboards per role (filled in Phase 6)
 
 ### Phase 5: Integrity and audit (`audit.py`)
-- [ ] `log_action(user_id, role, action, details)` for login, login_failed, logout, view, add, update, anonymize, decrypt, export, delete, purge, consent
-- [ ] Hash chain: `row_hash = SHA256(prev_hash + user_id + role + action + timestamp + details)`
-- [ ] `verify_chain()` → shows "✅ Log intact" or "❌ Tampering detected at log #N"
+- [x] `log_action(user_id, role, action, details)` for login, login_failed, logout, view, add, update, anonymize, decrypt, export, delete, purge, consent
+- [x] Hash chain: `row_hash = SHA256(prev_hash + user_id + role + action + timestamp + details)`
+- [x] `verify_chain()` (logic done; UI button in Phase 6) → shows "✅ Log intact" or "❌ Tampering detected at log #N"
 - [ ] Input validation: name (letters/spaces, 2–50 chars), contact (regex for 10–13 digits), diagnosis (non-empty, ≤200 chars)
-- [ ] Server-side role check, so a receptionist can't call an admin function even through the UI
+- [x] Server-side role check (`auth.require_permission`), so a receptionist can't call an admin function even through the UI
 
 ### Phase 6: Role dashboards (`views/`)
 **Admin**
@@ -117,8 +118,8 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 
 **Receptionist**
 - [ ] Add-patient form (validated, encrypted on save, consent checkbox required)
-- [ ] Edit-patient form: select by ID/pseudonym, enter new values (old sensitive values are **not** shown)
-- [ ] List shows only ID, pseudonym, date_added
+- [ ] Edit-patient form: select by patient ID, enter new values (old sensitive values are **not** shown)
+- [ ] List shows only patient_id, date_added, last_modified, consent status (no real **or masked** data, per workflow step 5)
 
 ### Phase 7: Availability
 - [ ] `try/except` around all DB calls and logins with friendly `st.error` messages
