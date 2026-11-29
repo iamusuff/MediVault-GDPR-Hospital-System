@@ -69,9 +69,9 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 ## 3. Phases and tasks
 
 ### Phase 1: Setup ✅ when the environment works
-- [ ] Git repo + GitHub remote + `.gitignore`
-- [ ] Virtual env `.venv` + `requirements.txt` (streamlit, cryptography, pandas, altair)
-- [ ] Folder structure + `config.py`
+- [x] Git repo + GitHub remote + `.gitignore`
+- [x] Virtual env `.venv` + `requirements.txt` (streamlit, cryptography, pandas, altair)
+- [x] Folder structure + `config.py`
 
 ### Phase 2: Database layer (`database.py`)
 - [ ] `get_connection()` with `try/except sqlite3.Error`, foreign keys ON
