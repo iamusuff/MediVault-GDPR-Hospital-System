@@ -29,3 +29,6 @@ Thumbs.db
 report/student.json
 report/*.pdf
 report/_build/
+
+# Generated submission bundle (contains the database, key and report with personal details)
+submission/

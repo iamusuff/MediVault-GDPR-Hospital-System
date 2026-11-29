@@ -162,7 +162,9 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 - [x] **Report PDF (5 pages)** built by `report/build_report.py`; personal details from git-ignored `report/student.json` (placeholders until filled in)
 - [ ] Optional 2–3 min demo video: **paused at the user's request**
 - [x] `README.md` with run instructions, screenshots, structure, tests
-- [ ] Final submission folder: code + `hospital.db` + `secret.key` + notebook + report PDF (after the user fills in student.json)
+- [x] Final submission bundle: `python tools/make_submission.py` → `submission/MediVault_Assignment4(.zip)` (code + fresh `hospital.db` + matching `secret.key` + notebook + report); 166 tests pass from the submitted copy
+- [x] Line-by-line compliance audit against the brief: `report/COMPLIANCE_CHECKLIST.md`
+- [ ] **Student:** fill in `report/student.json`, run `python report/build_report.py` then `python tools/make_submission.py`
 
 ---
 
