@@ -100,31 +100,33 @@ Fake patients use common generic names (e.g. Hamza Khan, Sara Malik); no real pe
 ### Phase 5: Integrity and audit (`audit.py`)
 - [x] `log_action(user_id, role, action, details)` for login, login_failed, logout, view, add, update, anonymize, decrypt, export, delete, purge, consent
 - [x] Hash chain: `row_hash = SHA256(prev_hash + user_id + role + action + timestamp + details)`
-- [x] `verify_chain()` (logic done; UI button in Phase 6) → shows "✅ Log intact" or "❌ Tampering detected at log #N"
-- [ ] Input validation: name (letters/spaces, 2–50 chars), contact (regex for 10–13 digits), diagnosis (non-empty, ≤200 chars)
+- [x] `verify_chain()` → shows "✅ Log intact" or "❌ Tampering detected at log #N" (UI button in Admin → Audit Log)
+- [x] Input validation (`validation.py`): name (letters/spaces/.'-, 2–50 chars), contact (10–13 digits), diagnosis (2–200 chars, no `< > { } \ ; \``)
 - [x] Server-side role check (`auth.require_permission`), so a receptionist can't call an admin function even through the UI
+- [x] Audit log details contain **only IDs, never patient PII** (verified by test)
 
 ### Phase 6: Role dashboards (`views/`)
 **Admin**
-- [ ] Toggle "Raw data" (decrypted) vs "Anonymized data"
-- [ ] **"Anonymize Data"** button → fills/refreshes `anonymized_name` / `anonymized_contact` for all rows
-- [ ] **Integrity Audit Log** table + filter by user/action/date + "Verify chain" button
-- [ ] Export patients CSV + export logs CSV (`st.download_button`)
-- [ ] Delete patient (GDPR right to erasure), logged
+- [x] Toggle "Raw data" (decrypted) vs "Anonymized data"
+- [x] **"Anonymize Data"** button → fills/refreshes `anonymized_name` / `anonymized_contact` for all rows
+- [x] **Integrity Audit Log** table + filter by user/action/date + "Verify chain" button + show-hash toggle
+- [x] Export: anonymized CSV, encrypted recovery CSV, raw CSV (behind acknowledgement), audit-log CSV; all logged
+- [x] Delete patient (GDPR right to erasure) with confirmation, logged
+- [x] Admin can also add/edit patients (Manage Records tab); metrics row
 
 **Doctor**
-- [ ] Table: patient_id, anonymized_name, anonymized_contact, diagnosis, date_added
-- [ ] Search by pseudonym; every view is logged
+- [x] Table: pseudonym, masked contact, diagnosis, date added (patient_id omitted: data minimization); un-anonymized records hidden
+- [x] Search by pseudonym or diagnosis; views and searches are logged
 
 **Receptionist**
-- [ ] Add-patient form (validated, encrypted on save, consent checkbox required)
-- [ ] Edit-patient form: select by patient ID, enter new values (old sensitive values are **not** shown)
-- [ ] List shows only patient_id, date_added, last_modified, consent status (no real **or masked** data, per workflow step 5)
+- [x] Add-patient form (validated, encrypted on save, consent checkbox required)
+- [x] Edit-patient form: select by patient ID, enter new values (old sensitive values are **not** shown)
+- [x] List shows only patient_id, date_added, last_modified, consent status (no real **or masked** data, per workflow step 5)
 
 ### Phase 7: Availability
-- [ ] `try/except` around all DB calls and logins with friendly `st.error` messages
+- [ ] `try/except` around all DB calls and logins with friendly `st.error` messages (mostly done; final review)
 - [ ] Cached DB connection/key (`st.cache_resource`) to keep it responsive
-- [ ] Backup: CSV download + "Create DB backup" (copies `hospital.db` → `backups/hospital_<timestamp>.db`)
+- [x] Backup: CSV download + "Create DB backup" (SQLite online backup → `backups/hospital_<timestamp>.db`), done in Phase 6 Export tab
 - [ ] **Footer:** system uptime (since app start), last sync time, DB status 🟢/🔴
 
 ### Phase 8: BONUS features (+2) ⭐ (must do)

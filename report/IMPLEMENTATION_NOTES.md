@@ -103,6 +103,52 @@ RBAC is enforced **twice**: (1) each role is routed only to its own dashboard, a
 - **Why two layers:** triggers stop changes made through the app or normal SQL; the hash chain **detects** changes by someone with direct file access.
 - Writing a log entry never crashes the app: if it fails, the error is reported and the dashboard continues (availability).
 
+- **No personal data inside the log:** log details reference patients only by ID (e.g. "Updated patient #11: fields changed = contact"). Otherwise the audit log would become a second, unencrypted copy of patient data. Verified by an automated test.
+- **"View" logging once per session:** Streamlit re-runs the whole script on every click, so naive logging would write dozens of identical "view" rows. Each page/mode is logged the **first time** it is opened in a session (e.g. "Viewed RAW decrypted patient data"); doctor searches are logged whenever the search term changes.
+
+---
+
+## G. Input validation (Integrity, Phase 5), `validation.py`
+
+| Field | Rule | Example rejected |
+|---|---|---|
+| Name | 2–50 chars; letters, spaces, `.` `'` `-`; must start with a letter | `R2D2`, `<script>` |
+| Contact | Only digits, spaces, dashes, optional leading `+`; 10–13 digits | `12345`, `0300-ABC-4567` |
+| Diagnosis | 2–200 chars; forbids `< > { } \ ; \`` and control characters | `flu; DROP TABLE patients` |
+
+Whitespace is trimmed and collapsed. All SQL uses parameterized queries (`?` placeholders), so input is never concatenated into SQL. The validation is an additional layer on top of that.
+
+---
+
+## H. Role dashboards (Phase 6)
+
+### H1. Admin
+- **Patient Records:** toggle **Anonymized** (default) / **Raw (decrypted)**. Raw mode shows a warning banner and logs "Viewed RAW decrypted patient data".
+- **"Anonymize Data"** button (workflow step 3): pseudonymizes pending legacy records and refreshes masks on all records; shows a count and logs it.
+- **Manage Records:** add / edit (same forms as the receptionist) + **erase** a patient (needs a confirmation tick; GDPR Art. 17).
+- **Integrity Audit Log** (Admin only, spec 2.iii): filter by user / action / date, optional hash columns, **"Verify log integrity"** button, CSV export (always includes hashes so the export can be re-verified offline).
+- **Backup & Export** (spec 3.iii), four options, each logged:
+  1. Anonymized CSV, safe to share.
+  2. Encrypted recovery CSV, exactly as stored (unreadable without `secret.key`); this is the main "backup for recovery".
+  3. Raw identifiable CSV, only after ticking an acknowledgement (Admin has "full access to raw data", but exporting it is deliberate and logged).
+  4. Full SQLite backup using SQLite's online backup API (consistent even while the app is running).
+- Metrics row: total patients, anonymized, pending, log entries today.
+
+### H2. Doctor
+- Sees **pseudonym, masked contact, diagnosis, date added**. `patient_id` is not shown (data minimization; the pseudonym is enough to refer to a record).
+- Records **not yet anonymized are hidden** from the doctor, with a note saying how many are waiting. So a doctor can never see an identity that has not been masked yet.
+- Search by pseudonym or diagnosis.
+
+### H3. Receptionist
+- Tabs: **Add patient**, **Edit patient**, **Registered records**.
+- Add form requires a **patient consent tick** (GDPR Art. 6/7); without it the record is refused.
+- Edit form: choose a patient ID and type only the fields to change. **Current values are never pre-filled or displayed.**
+- After saving, only "Patient #11 saved securely" is shown; the typed data is not echoed back.
+- Automated test confirmed that **no seed name, contact, diagnosis, `ANON_` pseudonym or `XXX-XXX` mask** appears anywhere on the receptionist's screen.
+
+### H4. UX detail
+Action buttons such as "Anonymize Data" use Streamlit callbacks, so the metrics at the top update immediately. Success messages survive the page refresh (flash messages).
+
 ---
 
 ## F. Testing evidence (for the report)
@@ -111,3 +157,4 @@ RBAC is enforced **twice**: (1) each role is routed only to its own dashboard, a
 |---|---|---|
 | 2 (DB + security core) | 24 | All passed |
 | 4 (auth, RBAC, lockout, timeout, hash chain, app flow) | 31 | All passed |
+| 5 + 6 (validation, three dashboards end to end, no-PII checks, anonymize, erase, backup, log contents) | 53 | All passed |

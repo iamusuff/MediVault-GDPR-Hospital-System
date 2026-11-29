@@ -1,0 +1,69 @@
+"""
+views/common.py - Helpers shared by the role dashboards:
+  * building role-appropriate DataFrames (raw / anonymized / basic)
+  * logging a "view" once per session (Streamlit reruns the script on every
+    click, so without this a single page view would create dozens of log rows)
+  * CSV conversion for exports
+"""
+
+import pandas as pd
+import streamlit as st
+
+import audit
+import security
+
+
+def log_view_once(user: dict, key: str, details: str) -> None:
+    """Write a 'view' audit entry the first time this page/mode is shown in the session."""
+    seen = st.session_state.setdefault("logged_views", set())
+    if key not in seen:
+        audit.log_action(user["user_id"], user["role"], audit.VIEW, details)
+        seen.add(key)
+
+
+def raw_df(rows: list) -> pd.DataFrame:
+    """Decrypted view (Admin only - caller must check 'view_raw')."""
+    return pd.DataFrame([{
+        "Patient ID": r["patient_id"],
+        "Name": security.safe_decrypt(r["name"]),
+        "Contact": security.safe_decrypt(r["contact"]),
+        "Diagnosis": security.safe_decrypt(r["diagnosis"]),
+        "Pseudonym": r["anonymized_name"] or "⏳ pending",
+        "Masked contact": r["anonymized_contact"] or "⏳ pending",
+        "Date added": r["date_added"],
+        "Last modified": r["last_modified"] or "-",
+        "Retention until": r["retention_until"],
+        "Consent": "✅" if r["consent_given"] else "❌",
+    } for r in rows])
+
+
+def anonymized_df(rows: list, only_anonymized: bool = True) -> pd.DataFrame:
+    """Pseudonymized view: identity hidden, diagnosis kept for medical care.
+
+    Records that have not been anonymized yet are excluded (only_anonymized=True),
+    so a doctor can never see a record whose identity is not yet masked."""
+    data = []
+    for r in rows:
+        if r["anonymized_name"] is None and only_anonymized:
+            continue
+        data.append({
+            "Pseudonym": r["anonymized_name"] or "⏳ pending",
+            "Contact": r["anonymized_contact"] or "⏳ pending",
+            "Diagnosis": security.safe_decrypt(r["diagnosis"]) if r["anonymized_name"] else "[REDACTED]",
+            "Date added": r["date_added"],
+        })
+    return pd.DataFrame(data, columns=["Pseudonym", "Contact", "Diagnosis", "Date added"])
+
+
+def basic_df(rows: list) -> pd.DataFrame:
+    """Receptionist view: no personal data at all, real or masked."""
+    return pd.DataFrame([{
+        "Patient ID": r["patient_id"],
+        "Date added": r["date_added"],
+        "Last modified": r["last_modified"] or "-",
+        "Consent recorded": "✅" if r["consent_given"] else "❌",
+    } for r in rows], columns=["Patient ID", "Date added", "Last modified", "Consent recorded"])
+
+
+def to_csv_bytes(df: pd.DataFrame) -> bytes:
+    return df.to_csv(index=False).encode("utf-8")

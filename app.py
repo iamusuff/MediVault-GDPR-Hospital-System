@@ -52,8 +52,8 @@ def logout(action: str = audit.LOGOUT, details: str = "User logged out", flash: 
     user = current_user()
     if user:
         audit.log_action(user["user_id"], user["role"], action, details)
-    for key in ("user", "last_activity"):
-        st.session_state.pop(key, None)
+    # Wipe the whole session (user, view-log markers, searches, messages ...)
+    st.session_state.clear()
     if flash:
         st.session_state["flash"] = flash
 
