@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS patients (
     diagnosis           TEXT    NOT NULL,              -- Fernet ciphertext
     anonymized_name     TEXT,                          -- e.g. ANON_1021
     anonymized_contact  TEXT,                          -- e.g. XXX-XXX-4592
+    anonymized_diagnosis TEXT,                         -- generalized category, e.g. Respiratory
     date_added          TEXT    NOT NULL,
     last_modified       TEXT,
     retention_until     TEXT    NOT NULL,              -- GDPR storage limitation
@@ -162,6 +163,7 @@ def init_db() -> bool:
     Returns True if the database was freshly seeded."""
     with db_cursor() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
         user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         seeded = user_count == 0
         if seeded:
@@ -171,6 +173,17 @@ def init_db() -> bool:
             (now_str(),),
         )
     return seeded
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Upgrade databases created by older versions (adds new columns safely)."""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(patients)")}
+    if "anonymized_diagnosis" not in cols:
+        conn.execute("ALTER TABLE patients ADD COLUMN anonymized_diagnosis TEXT")
+        # Records that were already anonymized get their category now
+        for r in conn.execute("SELECT patient_id, diagnosis FROM patients WHERE anonymized_name IS NOT NULL").fetchall():
+            category = security.generalize_diagnosis(security.safe_decrypt(r["diagnosis"], placeholder=""))
+            conn.execute("UPDATE patients SET anonymized_diagnosis = ? WHERE patient_id = ?", (category, r["patient_id"]))
 
 
 def _seed(conn: sqlite3.Connection) -> None:
@@ -250,8 +263,10 @@ def add_patient(name: str, contact: str, diagnosis: str, consent_given: bool,
         )
         patient_id = cur.lastrowid
         conn.execute(
-            "UPDATE patients SET anonymized_name = ?, anonymized_contact = ? WHERE patient_id = ?",
-            (security.mask_name(patient_id), security.mask_contact(contact), patient_id),
+            "UPDATE patients SET anonymized_name = ?, anonymized_contact = ?, anonymized_diagnosis = ? "
+            "WHERE patient_id = ?",
+            (security.mask_name(patient_id), security.mask_contact(contact),
+             security.generalize_diagnosis(diagnosis), patient_id),
         )
     return patient_id
 
@@ -267,7 +282,9 @@ def update_patient(patient_id: int, name=None, contact=None, diagnosis=None) -> 
         params += [security.encrypt(contact), security.mask_contact(contact)]
         changed.append("contact")
     if diagnosis:
-        fields.append("diagnosis = ?"); params.append(security.encrypt(diagnosis)); changed.append("diagnosis")
+        fields += ["diagnosis = ?", "anonymized_diagnosis = ?"]
+        params += [security.encrypt(diagnosis), security.generalize_diagnosis(diagnosis)]
+        changed.append("diagnosis")
     if not fields:
         return []
     fields.append("last_modified = ?")
@@ -306,7 +323,8 @@ def anonymize_all() -> int:
     newly = 0
     with db_cursor() as conn:
         rows = conn.execute(
-            "SELECT patient_id, contact, anonymized_name, anonymized_contact FROM patients"
+            "SELECT patient_id, contact, diagnosis, anonymized_name, anonymized_contact, anonymized_diagnosis "
+            "FROM patients"
         ).fetchall()
         for r in rows:
             if r["anonymized_name"] is None:
@@ -316,9 +334,14 @@ def anonymize_all() -> int:
             except security.DecryptionError:
                 # Never overwrite a good mask with garbage if decryption fails (integrity)
                 contact_mask = r["anonymized_contact"] or "XXX-XXX-XXXX"
+            try:
+                category = security.generalize_diagnosis(security.decrypt(r["diagnosis"]))
+            except security.DecryptionError:
+                category = r["anonymized_diagnosis"] or "General medicine"
             conn.execute(
-                "UPDATE patients SET anonymized_name = ?, anonymized_contact = ? WHERE patient_id = ?",
-                (security.mask_name(r["patient_id"]), contact_mask, r["patient_id"]),
+                "UPDATE patients SET anonymized_name = ?, anonymized_contact = ?, anonymized_diagnosis = ? "
+                "WHERE patient_id = ?",
+                (security.mask_name(r["patient_id"]), contact_mask, category, r["patient_id"]),
             )
     return newly
 

@@ -41,7 +41,7 @@ def raw_df(rows: list) -> pd.DataFrame:
 
 
 def anonymized_df(rows: list, only_anonymized: bool = True) -> pd.DataFrame:
-    """Pseudonymized view: identity hidden, diagnosis kept for medical care.
+    """Anonymized view: name pseudonymized, contact masked, diagnosis generalized to a category.
 
     Records that have not been anonymized yet are excluded (only_anonymized=True),
     so a doctor can never see a record whose identity is not yet masked."""
@@ -52,10 +52,10 @@ def anonymized_df(rows: list, only_anonymized: bool = True) -> pd.DataFrame:
         data.append({
             "Pseudonym": r["anonymized_name"] or "Pending",
             "Contact": r["anonymized_contact"] or "Pending",
-            "Diagnosis": security.safe_decrypt(r["diagnosis"]) if r["anonymized_name"] else "[REDACTED]",
+            "Diagnosis category": (r["anonymized_diagnosis"] or "[REDACTED]") if r["anonymized_name"] else "[REDACTED]",
             "Date added": r["date_added"],
         })
-    return pd.DataFrame(data, columns=["Pseudonym", "Contact", "Diagnosis", "Date added"])
+    return pd.DataFrame(data, columns=["Pseudonym", "Contact", "Diagnosis category", "Date added"])
 
 
 def basic_df(rows: list) -> pd.DataFrame:

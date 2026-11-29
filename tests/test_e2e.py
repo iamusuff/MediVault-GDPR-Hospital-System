@@ -137,10 +137,11 @@ adm.button(key="decrypt_btn").click().run()
 check(any("Bilal Hussain" in s.value for s in adm.success), "single-record Fernet decryption")
 adm.run()
 check(not any("Bilal Hussain" in s.value for s in adm.success), "decrypted value not kept on screen")
-go(adm, "Audit log")
+go(adm, "Integrity Audit Log")
 check("Chain intact" in html(adm), "audit log shows chain-intact badge")
 adm.button(key="verify_btn").click().run()
 check(any("Log intact" in s.value for s in adm.success), "Verify now passes")
+check(any("File SHA-256" in cap.value for cap in adm.caption), "secure export shows SHA-256 checksum")
 check(list(adm.dataframe[0].value.columns)[:2] == ["log_id", "timestamp"], "audit table rendered")
 go(adm, "Analytics")
 check(kpi(adm, "Actions today") is not None and len(adm.get("vega_lite_chart")) == 3, "analytics: KPIs + 3 charts")
@@ -150,10 +151,12 @@ check(any("Backup created" in s.value for s in adm.success), "database backup cr
 
 doc = login("Dr. Ali", "doc123", accept=False)
 df = doc.dataframe[0].value
-check(len(df) == 11 and "Hamza Khan" not in df.to_string() and "Asthma" in df["Diagnosis"].values,
-      "doctor: 11 pseudonymized records with diagnoses, no names")
-doc.text_input(key="doctor_search").input("asthma").run()
-check(len(doc.dataframe[0].value) == 1, "doctor search works")
+check(len(df) == 11 and "Hamza Khan" not in df.to_string() and "Respiratory" in df["Diagnosis category"].values,
+      "doctor: 11 anonymized records, no names")
+check(not any(d in df.to_string() for *_, d, _ in db.SEED_PATIENTS), "doctor never sees an exact diagnosis (generalized)")
+check(not any(c in df.to_string() for _, c, *_ in db.SEED_PATIENTS), "doctor never sees a real contact")
+doc.text_input(key="doctor_search").input("neurological").run()
+check(len(doc.dataframe[0].value) == 1, "doctor search by category works")
 
 adm = login("Umer_admin", "admin123", accept=False)
 go(adm, "Manage records")

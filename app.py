@@ -34,7 +34,7 @@ NAV = {
         ("Overview", "squares-four", admin_view.overview),
         ("Patient records", "folder-user", admin_view.records),
         ("Manage records", "note-pencil", admin_view.manage),
-        ("Audit log", "shield-check", admin_view.audit_log),
+        ("Integrity Audit Log", "shield-check", admin_view.audit_log),
         ("Analytics", "chart-line-up", analytics_view.render),
         ("GDPR & retention", "scales", gdpr_view.render),
         ("Backup & export", "cloud-arrow-down", admin_view.export),

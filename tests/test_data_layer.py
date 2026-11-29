@@ -60,4 +60,14 @@ check(db.health_check(), "health check")
 b = db.backup_database()
 check(sqlite3.connect(b).execute("SELECT COUNT(*) FROM patients").fetchone()[0] == 8, "backup consistent")
 check(sec.safe_decrypt("garbage") == "[DECRYPTION FAILED]", "bad token handled safely")
+# diagnosis generalization (anonymization of diagnoses)
+for diag, cat in [("Asthma", "Respiratory"), ("Type 2 Diabetes", "Endocrine & metabolic"), ("Hypertension", "Cardiovascular"),
+                  ("Dengue fever", "Infectious disease"), ("Fractured left wrist", "Musculoskeletal & injury"),
+                  ("Something rare", "General medicine")]:
+    check(sec.generalize_diagnosis(diag) == cat, f"generalize '{diag}' -> {cat}")
+check(db.get_patient(3)["anonymized_diagnosis"] == "Respiratory", "anonymize_all fills diagnosis category")
+# migration: an old database without the new column is upgraded in place
+with db.db_cursor() as c: c.execute("ALTER TABLE patients DROP COLUMN anonymized_diagnosis")
+db.init_db()
+check(db.get_patient(3)["anonymized_diagnosis"] == "Respiratory", "old DB migrated: column added + categories filled")
 print("ALL PHASE 2 TESTS PASSED")

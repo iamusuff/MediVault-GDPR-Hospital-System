@@ -60,7 +60,7 @@ Extra tables: `consents` (user consent banner records) and `system_meta` (last s
 | Permission | Admin | Doctor | Receptionist |
 |---|:-:|:-:|:-:|
 | View raw (decrypted) data | ✅ | ❌ | ❌ |
-| View anonymized data | ✅ | ✅ | ❌ |
+| View anonymized data (pseudonym, masked contact, diagnosis category) | ✅ | ✅ | ❌ |
 | Add / edit patient | ✅ | ❌ | ✅ |
 | Anonymize data / decrypt record | ✅ | ❌ | ❌ |
 | Delete patient / purge expired | ✅ | ❌ | ❌ |
@@ -68,10 +68,26 @@ Extra tables: `consents` (user consent banner records) and `system_meta` (last s
 
 RBAC is enforced **twice**: (1) each role is routed only to its own dashboard, and (2) `auth.require_permission()` is checked server-side before every sensitive action. Denied attempts are written to the audit log as `access_denied`.
 
-### C2. Doctor sees diagnosis, but never identity
-- **Spec:** "Doctor: access to anonymized data only"; masking applies to "names, contacts, diagnoses".
-- **We did:** the doctor sees `ANON_xxxx`, `XXX-XXX-xxxx` and the diagnosis. Name and contact are never shown.
-- **Why:** the doctor needs the diagnosis to treat the patient; the record is **pseudonymized** (GDPR Art. 4(5)) because it cannot be linked to a person without the key. Health data processing for medical care is allowed under GDPR Art. 9(2)(h). The diagnosis **is** masked (`[REDACTED]`) for every role without a medical need.
+### C2. All three identifiers are anonymized for the doctor (diagnosis by generalization)
+- **Spec:** "Implement data masking for sensitive identifiers (**names, contacts, diagnoses**)" (1.ii) and "Doctor: access to **anonymized data only**" (1.iii.b).
+- **We did:** each identifier gets the anonymization technique suited to it:
+
+| Identifier | Technique | Doctor sees | Example |
+|---|---|---|---|
+| Name | Pseudonymization | `anonymized_name` | Sara Malik → `ANON_1002` |
+| Contact | Masking (last 4 digits kept) | `anonymized_contact` | 0321-4564592 → `XXX-XXX-4592` |
+| Diagnosis | **Generalization** to a clinical category | `anonymized_diagnosis` | Type 2 Diabetes → `Endocrine & metabolic` |
+
+- The exact diagnosis stays Fernet-encrypted. It can be revealed only by the Admin, one record at a time, with a stated purpose (logged). Roles with no medical need (receptionist, pending records) see `[REDACTED]`.
+- **Why generalization:** it is a standard anonymization technique (used in k-anonymity). The doctor gets clinically useful information (e.g. "Respiratory") without the specific condition, so the spec's "anonymized data only" is met literally.
+- New column `anonymized_diagnosis` follows the spec's own naming pattern (`anonymized_name`, `anonymized_contact`). Older databases are upgraded automatically on startup (tested).
+- *Design history:* an earlier version showed the doctor the exact diagnosis (justified under GDPR Art. 9(2)(h)). It was changed to generalization so the "anonymized data only" requirement holds exactly.
+
+### C2b. Wording matches the spec exactly
+- The Admin page is titled **"Integrity Audit Log"** (spec 2.iii) and the button is **"Anonymize Data"** (workflow step 3).
+
+### C2c. "Export them securely" (workflow step 7)
+- The audit-log CSV export is **Admin-only**, **logged**, includes the full **hash chain** (so the exported file can be re-verified offline), and shows the file's **SHA-256 checksum**, which is also written to the audit log. A recipient can confirm the file was not altered.
 
 ### C3. Receptionist sees no personal data at all, masked or real
 - **Spec:** "Receptionist: add/edit records but cannot view sensitive data" (Req. 1.iii.c) and "cannot view masked data" (Workflow step 5).
@@ -126,7 +142,7 @@ Whitespace is trimmed and collapsed. All SQL uses parameterized queries (`?` pla
 - **Patient Records:** toggle **Anonymized** (default) / **Raw (decrypted)**. Raw mode shows a warning banner and logs "Viewed RAW decrypted patient data".
 - **"Anonymize Data"** button (workflow step 3): pseudonymizes pending legacy records and refreshes masks on all records; shows a count and logs it.
 - **Manage Records:** add / edit (same forms as the receptionist) + **erase** a patient (needs a confirmation tick; GDPR Art. 17).
-- **Integrity Audit Log** (Admin only, spec 2.iii): filter by user / action / date, optional hash columns, **"Verify log integrity"** button, CSV export (always includes hashes so the export can be re-verified offline).
+- **Integrity Audit Log** (Admin only, spec 2.iii; page title uses the spec's exact name): filter by user / action / date, optional hash columns, **"Verify log integrity"** button, CSV export (always includes hashes so the export can be re-verified offline).
 - **Backup & Export** (spec 3.iii), four options, each logged:
   1. Anonymized CSV, safe to share.
   2. Encrypted recovery CSV, exactly as stored (unreadable without `secret.key`); this is the main "backup for recovery".
@@ -135,7 +151,7 @@ Whitespace is trimmed and collapsed. All SQL uses parameterized queries (`?` pla
 - Metrics row: total patients, anonymized, pending, log entries today.
 
 ### H2. Doctor
-- Sees **pseudonym, masked contact, diagnosis, date added**. `patient_id` is not shown (data minimization; the pseudonym is enough to refer to a record).
+- Sees **pseudonym, masked contact, diagnosis category, date added** (see C2). `patient_id` is not shown (data minimization; the pseudonym is enough to refer to a record).
 - Records **not yet anonymized are hidden** from the doctor, with a note saying how many are waiting. So a doctor can never see an identity that has not been masked yet.
 - Search by pseudonym or diagnosis.
 
@@ -215,6 +231,6 @@ The interface is designed for **trust**: colour means status, and every safeguar
 | 5 + 6 (validation, three dashboards end to end, no-PII checks, anonymize, erase, backup, log contents) | 53 | All passed |
 | 7 + 8 (consent accept/decline, footer, purpose logging, Fernet decrypt, charts, retention timer, purge, policy, SAR, missing-key guard, corrupted-data guard) | 37 | All passed |
 | **Regression: all suites re-run after Phase 8** | **145** | **All passed** |
-| **Phase 10: committed suite in `tests/`, run against the redesigned app (data layer 25, auth/audit/validation 42, end-to-end 88)** | **155** | **All passed** |
+| **Phase 10: committed suite in `tests/`, run against the redesigned app (data layer 33, auth/audit/validation 42, end-to-end 91)** | **166** | **All passed** |
 
 A bug found by these tests: `anonymize_all()` read a column its query did not select (in the corrupted-data fallback). It was fixed before commit.

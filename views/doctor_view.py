@@ -12,9 +12,9 @@ from views.common import anonymized_df, log_view_once
 def render(user: dict) -> None:
     auth.require_permission(user, "view_anonymized")
     ui.page_header("Patient records",
-                   "Pseudonymized records for treatment. Names and contact numbers are masked; "
-                   "diagnoses are shown for medical care only (GDPR Art. 9(2)(h)).",
-                   ui.badge("ok", "Pseudonymized"))
+                   "Anonymized records only: names are pseudonymized, contact numbers masked and diagnoses "
+                   "generalized to clinical categories. Exact details stay encrypted.",
+                   ui.badge("ok", "Anonymized"))
 
     rows = db.get_patients()
     df = anonymized_df(rows, only_anonymized=True)
@@ -24,7 +24,7 @@ def render(user: dict) -> None:
         {"label": "Records available", "value": len(df), "note": "Identity masked"},
         {"label": "Awaiting anonymization", "value": pending, "flag": pending > 0,
          "note": "Hidden until masked" if pending else "None pending", "tone": "warn" if pending else ""},
-        {"label": "Distinct diagnoses", "value": df["Diagnosis"].nunique() if len(df) else 0},
+        {"label": "Diagnosis categories", "value": df["Diagnosis category"].nunique() if len(df) else 0},
     ])
     if pending:
         ui.banner("info", f"{pending} newly migrated record(s) are hidden.",
@@ -33,12 +33,12 @@ def render(user: dict) -> None:
     with ui.card("doctor_records"):
         c1, c2 = st.columns([2, 1], vertical_alignment="bottom")
         with c1:
-            ui.card_header("Pseudonymized records", "Search by pseudonym or diagnosis.")
-        search = c2.text_input("Search", placeholder="ANON_1003 or asthma", key="doctor_search",
+            ui.card_header("Anonymized records", "Search by pseudonym or diagnosis category.")
+        search = c2.text_input("Search", placeholder="ANON_1003 or respiratory", key="doctor_search",
                                label_visibility="collapsed")
         if search:
             mask = (df["Pseudonym"].str.contains(search, case=False, regex=False)
-                    | df["Diagnosis"].str.contains(search, case=False, regex=False))
+                    | df["Diagnosis category"].str.contains(search, case=False, regex=False))
             df = df[mask]
             if st.session_state.get("doctor_last_search") != search:
                 audit.log_action(user["user_id"], user["role"], audit.VIEW,

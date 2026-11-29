@@ -4,6 +4,7 @@ single-record decryption), Manage records, Integrity audit log, Backup & export.
 (Analytics and GDPR & retention live in their own modules.)
 """
 
+import hashlib
 from datetime import datetime
 
 import pandas as pd
@@ -76,7 +77,7 @@ def overview(user: dict) -> None:
     ui.kpi_strip([
         {"label": "Patients", "value": len(rows), "note": f"{len(rows) - pending} pseudonymized"},
         {"label": "Awaiting anonymization", "value": pending, "flag": pending > 0,
-         "note": "Run Anonymize data" if pending else "All records masked", "tone": "warn" if pending else ""},
+         "note": "Run Anonymize Data" if pending else "All records masked", "tone": "warn" if pending else ""},
         {"label": "Audit entries today", "value": len(today_logs), "note": f"{len(logs)} in total"},
         {"label": "Security events today", "value": security_today, "flag": security_today > 0,
          "note": "Failed or denied attempts", "tone": "fail" if security_today else ""},
@@ -133,13 +134,13 @@ def records(user: dict) -> None:
     c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
     mode = c1.segmented_control("View", ["Anonymized", "Raw (decrypted)"], default="Anonymized",
                                 required=True, key="view_mode", label_visibility="collapsed")
-    c2.button("Anonymize data", type="primary", on_click=_anonymize,
+    c2.button("Anonymize Data", type="primary", on_click=_anonymize,
               args=(user,), width="stretch", key="anonymize_btn",
-              help="Pseudonymize names (ANON_xxxx) and mask contacts (XXX-XXX-1234). "
-                   "Originals stay encrypted with Fernet.")
+              help="Pseudonymize names (ANON_xxxx), mask contacts (XXX-XXX-1234) and generalize "
+                   "diagnoses to categories. Originals stay encrypted with Fernet.")
     if pending:
         ui.banner("info", f"{pending} migrated record(s) are not anonymized yet.",
-                  "Doctors cannot see them until you run Anonymize data.")
+                  "Doctors cannot see them until you run Anonymize Data.")
 
     if mode == "Raw (decrypted)":
         auth.require_permission(user, "view_raw")
@@ -160,7 +161,7 @@ def records(user: dict) -> None:
     else:
         log_view_once(user, "admin_anon", f"Viewed anonymized patient data ({len(rows)} records)")
         with ui.card("anon"):
-            ui.card_header("Pseudonymized records", f"{len(rows)} records · identity masked, diagnosis kept for care")
+            ui.card_header("Anonymized records", f"{len(rows)} records · name pseudonymized, contact masked, diagnosis generalized")
             st.dataframe(anonymized_df(rows, only_anonymized=False), hide_index=True)
         _decrypt_one(user, rows)
 
@@ -215,7 +216,7 @@ def audit_log(user: dict) -> None:
     auth.require_permission(user, "view_audit_log")
     logs = audit.get_logs()
     ok, total, bad_id, reason = audit.verify_chain()
-    ui.page_header("Audit log",
+    ui.page_header("Integrity Audit Log",
                    "Who did what, when and why. Append-only (database triggers) and hash-chained (SHA-256).",
                    ui.badge("ok", "Chain intact") if ok else ui.badge("fail", f"Tampered at #{bad_id}"))
     log_view_once(user, "admin_audit", f"Viewed integrity audit log ({len(logs)} entries)")
@@ -272,10 +273,15 @@ def audit_log(user: dict) -> None:
         c1.caption(f"Showing {len(df)} of {len(logs)} entries.")
         # Exports always include the hashes so the chain can be re-verified offline.
         export_cols = ["log_id", "timestamp", "username", "role", "action", "details", "prev_hash", "row_hash"]
-        c2.download_button("Export CSV", to_csv_bytes(df[export_cols]),
+        data = to_csv_bytes(df[export_cols])
+        checksum = hashlib.sha256(data).hexdigest()
+        c2.download_button("Export CSV", data,
                            file_name=f"audit_log_{datetime.now():%Y%m%d_%H%M%S}.csv", mime="text/csv",
-                           on_click=_log_export, args=(user, f"audit log CSV ({len(df)} entries)"),
+                           on_click=_log_export,
+                           args=(user, f"audit log CSV ({len(df)} entries, SHA-256 {checksum[:16]}...)"),
                            width="stretch", key="log_export")
+        st.caption(f"Secure export: Admin only, logged, includes the hash chain for offline re-verification. "
+                   f"File SHA-256: `{checksum}`")
 
 
 # ---------------------------------------------------------------------------

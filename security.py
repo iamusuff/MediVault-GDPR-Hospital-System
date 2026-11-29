@@ -109,6 +109,31 @@ def mask_diagnosis(_diagnosis: str = "") -> str:
     return "[REDACTED]"
 
 
+# Generalization (a standard anonymization technique): the exact diagnosis is
+# replaced by a broad clinical category, so the anonymized record stays useful
+# for care while no longer revealing the specific condition.
+DIAGNOSIS_CATEGORIES = [
+    ("Infectious disease", ("dengue", "malaria", "typhoid", "covid", "tuberculosis", "infection", "hepatitis")),
+    ("Respiratory", ("asthma", "pneumonia", "bronchitis", "copd", "flu", "influenza", "cough", "lung")),
+    ("Cardiovascular", ("hypertension", "heart", "cardiac", "angina", "arrhythmia", "stroke", "blood pressure")),
+    ("Endocrine & metabolic", ("diabetes", "thyroid", "obesity", "cholesterol")),
+    ("Neurological", ("migraine", "epilepsy", "seizure", "headache", "parkinson", "neuropathy")),
+    ("Musculoskeletal & injury", ("fracture", "sprain", "arthritis", "injury", "back pain", "dislocation")),
+    ("Haematology", ("anemia", "anaemia", "thalassemia", "haemophilia", "hemophilia")),
+    ("Allergy & immunology", ("allerg", "rhinitis", "eczema", "urticaria")),
+    ("Gastrointestinal", ("gastritis", "ulcer", "colitis", "diarrh", "reflux", "ibs")),
+]
+
+
+def generalize_diagnosis(diagnosis: str) -> str:
+    """'Type 2 Diabetes' -> 'Endocrine & metabolic'; unknown -> 'General medicine'."""
+    text = (diagnosis or "").lower()
+    for category, keywords in DIAGNOSIS_CATEGORIES:
+        if any(k in text for k in keywords):
+            return category
+    return "General medicine"
+
+
 # ---------------------------------------------------------------------------
 # 4. Hash helper (audit-log hash chain)
 # ---------------------------------------------------------------------------
