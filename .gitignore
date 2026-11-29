@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets - never push the Fernet key
+secret.key
+.streamlit/secrets.toml
+
+# Generated data / backups
+backups/
+*.db-journal
+
+# Course PDFs (not our work)
+*RSAC*.pdf
+Assignment 4.pdf
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

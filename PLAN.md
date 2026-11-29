@@ -1,0 +1,167 @@
+# Implementation Plan: GDPR-Compliant Mini Hospital Management System
+
+**Course:** Information Security (CS-3002), Assignment #4
+**Stack:** Python 3.11 · Streamlit · SQLite · `hashlib` · `cryptography` (Fernet) · pandas · Altair
+
+We follow this plan phase by phase. Tick a box `[x]` when the item is done and tested.
+
+---
+
+## 0. Key design decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Database | SQLite (`hospital.db`), one file | Zero setup; the assignment asks for the DB file in the submission |
+| Passwords | Salted SHA-256 via `hashlib.pbkdf2_hmac` (no plaintext) | Confidentiality. The PDF's sample table shows plaintext passwords; we keep the same usernames and passwords but store only hashes |
+| Name / contact / diagnosis at rest | Encrypted with **Fernet** (reversible) | Bonus item + confidentiality at rest |
+| Masked display values | `ANON_<id+1000>` for names, `XXX-XXX-1234` for contacts | Matches the examples in the assignment |
+| Doctor view | Pseudonym + masked contact + diagnosis | Doctors need the diagnosis to treat patients but not the identity (GDPR pseudonymization, Art. 4(5) / Art. 9(2)(h)) |
+| Receptionist view | Patient ID, pseudonym, date added; **no** diagnosis/contact/name shown; can add/edit via blank fields | "Add/edit but cannot view sensitive data" |
+| Audit log | Append-only table, protected by SQLite triggers that block UPDATE/DELETE, plus a **hash chain** (each row stores the SHA-256 of the previous row) | Integrity: tampering can be detected |
+| Fernet key | `secret.key` file, git-ignored, generated on first run | Never push keys to GitHub; included in the final submission zip only |
+
+---
+
+## 1. Project structure
+
+```
+IS_Assignment#4/
+├── app.py                 # Streamlit entry point (login + routing by role)
+├── config.py              # Constants: roles, retention days, paths, lockout limits
+├── database.py            # Connection, schema, seed data, CRUD (with try/except)
+├── security.py            # Password hashing, Fernet encrypt/decrypt, masking functions
+├── audit.py               # log_action(), hash chain, verify_chain()
+├── gdpr.py                # Consent, retention timer/purge, right to erasure
+├── views/
+│   ├── admin_view.py      # Raw + anonymized data, anonymize, audit log, graphs, export
+│   ├── doctor_view.py     # Anonymized data only
+│   └── receptionist_view.py  # Add/edit forms, non-sensitive list
+├── components.py          # Footer (uptime/last sync), consent banner, sidebar
+├── Assignment4.ipynb      # Step-by-step commented walkthrough of the system
+├── requirements.txt
+├── report/                # Report PDF, screenshots, CIA diagram
+├── hospital.db            # Generated; included in final submission
+├── secret.key             # Generated; NOT on GitHub
+├── README.md
+└── PLAN.md
+```
+
+---
+
+## 2. Database schema
+
+**users**: `user_id INTEGER PK`, `username TEXT UNIQUE NOT NULL`, `password_hash TEXT NOT NULL`, `salt TEXT NOT NULL`, `role TEXT NOT NULL CHECK(role IN ('admin','doctor','receptionist'))`, `failed_attempts INTEGER DEFAULT 0`, `locked_until TEXT`
+
+Seed users (from the assignment): `admin/admin123` (admin), `Dr. Bob/doc123` (doctor), `Alice_recep/rec123` (receptionist)
+
+**patients**: `patient_id INTEGER PK`, `name TEXT NOT NULL` (Fernet ciphertext), `contact TEXT NOT NULL` (ciphertext), `diagnosis TEXT NOT NULL` (ciphertext), `anonymized_name TEXT`, `anonymized_contact TEXT`, `date_added TEXT NOT NULL`, `last_modified TEXT`, `retention_until TEXT NOT NULL`, `consent_given INTEGER NOT NULL CHECK(consent_given IN (0,1))`
+
+**logs**: `log_id INTEGER PK`, `user_id INTEGER`, `role TEXT`, `action TEXT NOT NULL`, `timestamp TEXT NOT NULL`, `details TEXT`, `prev_hash TEXT`, `row_hash TEXT NOT NULL`
+- Triggers: `BEFORE UPDATE ON logs → RAISE(ABORT)` and `BEFORE DELETE ON logs → RAISE(ABORT)`
+
+**consents**: `user_id`, `accepted_at`, `policy_version` (for the user consent banner)
+
+**system_meta**: `key`, `value` (e.g. `last_sync`, `last_backup`)
+
+---
+
+## 3. Phases and tasks
+
+### Phase 1: Setup ✅ when the environment works
+- [ ] Git repo + GitHub remote + `.gitignore`
+- [ ] Virtual env `.venv` + `requirements.txt` (streamlit, cryptography, pandas, altair)
+- [ ] Folder structure + `config.py`
+
+### Phase 2: Database layer (`database.py`)
+- [ ] `get_connection()` with `try/except sqlite3.Error`, foreign keys ON
+- [ ] `init_db()`: create tables, CHECK constraints, log-protection triggers
+- [ ] `seed_data()`: 3 users (hashed passwords) + ~10 fake patients (encrypted)
+- [ ] CRUD: `add_patient`, `update_patient`, `get_patients`, `delete_patient`
+- [ ] Every function returns safely on DB error (no app crash)
+
+### Phase 3: Security core (`security.py`), Confidentiality
+- [ ] `hash_password(pw, salt)` / `verify_password()` with PBKDF2-HMAC-SHA256
+- [ ] `load_or_create_key()` → `secret.key`
+- [ ] `encrypt(text)` / `decrypt(token)` with Fernet **(BONUS)**
+- [ ] `mask_name(id)` → `ANON_1021`; `mask_contact(c)` → `XXX-XXX-4592`
+- [ ] `mask_diagnosis()` → `[REDACTED]` for the receptionist view
+
+### Phase 4: Authentication + RBAC (`app.py`)
+- [ ] Login page (username/password) inside `try/except`
+- [ ] Account lockout after 3 failed attempts (5 min), logged
+- [ ] `st.session_state` holds user_id, username, role
+- [ ] Permission matrix (`config.PERMISSIONS`) + `require_permission()` check before every action
+- [ ] Logout button; session timeout after 15 min of inactivity
+
+### Phase 5: Integrity and audit (`audit.py`)
+- [ ] `log_action(user_id, role, action, details)` for login, login_failed, logout, view, add, update, anonymize, decrypt, export, delete, purge, consent
+- [ ] Hash chain: `row_hash = SHA256(prev_hash + user_id + role + action + timestamp + details)`
+- [ ] `verify_chain()` → shows "✅ Log intact" or "❌ Tampering detected at log #N"
+- [ ] Input validation: name (letters/spaces, 2–50 chars), contact (regex for 10–13 digits), diagnosis (non-empty, ≤200 chars)
+- [ ] Server-side role check, so a receptionist can't call an admin function even through the UI
+
+### Phase 6: Role dashboards (`views/`)
+**Admin**
+- [ ] Toggle "Raw data" (decrypted) vs "Anonymized data"
+- [ ] **"Anonymize Data"** button → fills/refreshes `anonymized_name` / `anonymized_contact` for all rows
+- [ ] **Integrity Audit Log** table + filter by user/action/date + "Verify chain" button
+- [ ] Export patients CSV + export logs CSV (`st.download_button`)
+- [ ] Delete patient (GDPR right to erasure), logged
+
+**Doctor**
+- [ ] Table: patient_id, anonymized_name, anonymized_contact, diagnosis, date_added
+- [ ] Search by pseudonym; every view is logged
+
+**Receptionist**
+- [ ] Add-patient form (validated, encrypted on save, consent checkbox required)
+- [ ] Edit-patient form: select by ID/pseudonym, enter new values (old sensitive values are **not** shown)
+- [ ] List shows only ID, pseudonym, date_added
+
+### Phase 7: Availability
+- [ ] `try/except` around all DB calls and logins with friendly `st.error` messages
+- [ ] Cached DB connection/key (`st.cache_resource`) to keep it responsive
+- [ ] Backup: CSV download + "Create DB backup" (copies `hospital.db` → `backups/hospital_<timestamp>.db`)
+- [ ] **Footer:** system uptime (since app start), last sync time, DB status 🟢/🔴
+
+### Phase 8: BONUS features (+2) ⭐ (must do)
+- [ ] **Fernet reversible anonymization**: data encrypted at rest; admin can "Decrypt & reveal" a record (logged)
+- [ ] **Real-time activity graphs** (admin): actions per day (line/bar), actions by role, actions by type (Altair)
+- [ ] **User consent banner**: shown after login until the user accepts the privacy notice; stored in the `consents` table and logged; app is blocked until accepted
+- [ ] **Data retention timer**: each patient gets `retention_until` (configurable, e.g. 365 days); a column shows "days remaining" with a countdown; expired rows are highlighted; admin "Purge expired records" (logged); patient consent checkbox on add
+- [ ] (Extra) GDPR rights panel: right to erasure + data-access export for a single patient
+
+### Phase 9: UI polish
+- [ ] Sidebar: user, role badge, navigation, logout
+- [ ] Metrics cards (total patients, logs today, expiring soon)
+- [ ] Consistent page title/icon, clean layout
+
+### Phase 10: Testing (all 3 roles)
+- [ ] Admin: login, raw/anon toggle, anonymize, decrypt, logs, verify chain, export, graphs, purge
+- [ ] Doctor: sees only anonymized data; can't reach admin pages
+- [ ] Receptionist: add/edit works; never sees name/contact/diagnosis
+- [ ] Wrong password ×3 → lockout; DB file missing/locked → friendly error
+- [ ] Try to UPDATE a log row in SQLite → trigger blocks it; verify chain still OK
+
+### Phase 11: Deliverables
+- [ ] `Assignment4.ipynb`: step-by-step commented walkthrough (setup → hashing → Fernet → masking → DB → logging → hash chain verify → retention)
+- [ ] CIA architecture diagram (PNG)
+- [ ] Screenshots: login, consent banner, admin raw vs anonymized, anonymize action, doctor view, receptionist form, audit log, graphs, footer
+- [ ] **Report PDF (3–5 pages)**: overview + diagram, screenshots, CIA implementation, GDPR alignment table (Art. 5 principles, Art. 7 consent, Art. 17 erasure, Art. 25 by design, Art. 30 records, Art. 32 security), demo video link
+- [ ] Optional 2–3 min demo video (Drive link in report)
+- [ ] `README.md` with run instructions: `pip install -r requirements.txt` → `streamlit run app.py`
+- [ ] Final submission zip: code + `hospital.db` + `secret.key` + notebook + report
+
+---
+
+## 4. Rubric mapping
+
+| Rubric item (marks) | Covered by |
+|---|---|
+| Privacy & GDPR Compliance (20) | Consent banner, retention timer/purge, erasure, data minimization, pseudonymization, GDPR table in report |
+| Confidentiality (20) | Hashed passwords, Fernet at rest, masking, RBAC, login, lockout |
+| Integrity (20) | Audit log of every action, hash chain + verify, immutable-log triggers, CHECK constraints, input validation |
+| Availability & Reliability (15) | try/except everywhere, CSV + DB backups, uptime/last-sync footer, cached resources |
+| Dashboard & Design (10) | Role dashboards, metrics, graphs, clean UI |
+| Documentation & Screenshots (10) | Report, notebook, README |
+| Demo Video (5) | 2–3 min walkthrough |
+| **Bonus (+2)** | Fernet reversible, activity graphs, consent banner, retention timer |
