@@ -7,10 +7,9 @@ Creates  submission/MediVault_Assignment4/  and  submission/MediVault_Assignment
   source code (.py) + views/ + tests/ + .streamlit/, a FRESH hospital.db with its matching
   secret.key (generated inside the submission folder; your working database is not touched),
   Assignment4.ipynb, the report PDF and supporting docs.
-Run `python report/build_report.py` first so the PDF contains your details.
+Export report/MediVault_Report.docx to report/MediVault_Report.pdf (Word: Save As PDF) first.
 """
 
-import json
 import os
 import shutil
 import subprocess
@@ -29,11 +28,9 @@ FILES = ["app.py", "config.py", "security.py", "database.py", "auth.py", "audit.
 DIRS = ["views", "tests", "report/screenshots"]
 
 warnings = []
-details = ROOT / "report" / "student.json"
-if not details.exists() or any(str(v).startswith("[") for v in json.loads(details.read_text("utf-8")).values()):
-    warnings.append("report/student.json still has placeholders: fill it in, then run `python report/build_report.py`.")
 if not (ROOT / "report" / "MediVault_Report.pdf").exists():
-    sys.exit("report/MediVault_Report.pdf not found: run `python report/build_report.py` first.")
+    sys.exit("report/MediVault_Report.pdf not found: open report/MediVault_Report.docx in Word, fill in your "
+             "details, then File > Save As > PDF into the report folder with that name.")
 
 if OUT.exists():
     shutil.rmtree(OUT)
