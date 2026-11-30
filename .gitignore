@@ -33,3 +33,6 @@ report/_build/
 # Generated submission bundle (contains the database, key and report with personal details)
 submission/
 report/*.docx
+
+# Demo-video database (recreated by tools/start_demo.ps1)
+demo_data/
