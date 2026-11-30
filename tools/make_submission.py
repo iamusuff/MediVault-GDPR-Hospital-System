@@ -7,7 +7,8 @@ Creates  submission/MediVault_Assignment4/  and  submission/MediVault_Assignment
   source code (.py) + views/ + tests/ + .streamlit/, a FRESH hospital.db with its matching
   secret.key (generated inside the submission folder; your working database is not touched),
   Assignment4.ipynb, the report PDF and supporting docs.
-Export report/MediVault_Report.docx to report/MediVault_Report.pdf (Word: Save As PDF) first.
+Export the Word report to a PDF inside report/ first (Word: Save As PDF). Exactly one PDF must be
+there; it is copied under its own file name (e.g. your RollNo_..._Report.pdf).
 """
 
 import os
@@ -23,14 +24,16 @@ OUT = OUT_PARENT / "MediVault_Assignment4"
 FILES = ["app.py", "config.py", "security.py", "database.py", "auth.py", "audit.py", "validation.py",
          "gdpr.py", "ui.py", "icons.py", "components.py", "requirements.txt", "README.md",
          "THIRD_PARTY_NOTICES.md", "Assignment4.ipynb", ".streamlit/config.toml",
-         "report/MediVault_Report.pdf", "report/IMPLEMENTATION_NOTES.md", "report/COMPLIANCE_CHECKLIST.md",
+         "report/IMPLEMENTATION_NOTES.md", "report/COMPLIANCE_CHECKLIST.md",
          "report/diagram_cia_layers.png"]
 DIRS = ["views", "tests", "report/screenshots"]
 
 warnings = []
-if not (ROOT / "report" / "MediVault_Report.pdf").exists():
-    sys.exit("report/MediVault_Report.pdf not found: open report/MediVault_Report.docx in Word, fill in your "
-             "details, then File > Save As > PDF into the report folder with that name.")
+pdfs = sorted((ROOT / "report").glob("*.pdf"))
+if len(pdfs) != 1:
+    sys.exit(f"Expected exactly one report PDF in report/, found {len(pdfs)}: {[x.name for x in pdfs]}. "
+             "Export the Word report with File > Save As > PDF into the report folder.")
+FILES.append("report/" + pdfs[0].name)
 
 if OUT.exists():
     shutil.rmtree(OUT)
